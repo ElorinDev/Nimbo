@@ -15,12 +15,82 @@ enum CommandMode {
   BOTH
 }
 
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
 model Guild {
   id              String                @id
   createdAt       DateTime              @default(now())
   commandSettings GuildCommandSettings?
+  assignments     GuildAssignment[]
+  auditEvents     AuditEvent[]
 
   @@map("guilds")
+}
+
+model User {
+  id          String            @id @default(cuid())
+  name        String
+  email       String            @unique
+  role        UserRole          @default(CLIENT)
+  active      Boolean           @default(true)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  credential  PasswordCredential?
+  sessions    WebSession[]
+  assignments GuildAssignment[]
+  auditEvents AuditEvent[]
+
+  @@map("users")
+}
+
+model PasswordCredential {
+  userId       String @id @map("user_id")
+  passwordHash String @map("password_hash")
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_credentials")
+}
+
+model WebSession {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("web_sessions")
+}
+
+model GuildAssignment {
+  guildId   String   @map("guild_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId])
+  @@index([userId])
+  @@map("guild_assignments")
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  guildId   String?  @map("guild_id")
+  action    String
+  detail    String
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guild     Guild?   @relation(fields: [guildId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([guildId])
+  @@index([userId])
+  @@map("audit_events")
 }
 
 model GuildCommandSettings {
