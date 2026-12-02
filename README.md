@@ -15,8 +15,10 @@ Bot de Discord com uma central de clientes e administração, navegação por bo
 
 Use Node.js 24.17 ou superior em uma versão LTS compatível com as dependências. Execute os comandos na raiz do projeto, em `E:\Projetos\ElorinDev\Nimbo`.
 
+Os exemplos para PowerShell usam o lançador `npm.cmd`, incluído na instalação do Node.js.
+
 ```powershell
-npm ci
+npm.cmd ci
 Copy-Item .env.example .env
 ```
 
@@ -27,9 +29,9 @@ No [Discord Developer Portal](https://discord.com/developers/applications), crie
 Instale o bot no servidor com os escopos `bot` e `applications.commands` e as permissões **Ver canais**, **Enviar mensagens**, **Inserir links** e **Ler histórico de mensagens**. O avatar aprovado está em `assets/nimbo-avatar.png` para configurar a imagem da aplicação no portal.
 
 ```powershell
-npm run db:deploy
-npm run commands:register
-npm run dev
+npm.cmd run db:deploy
+npm.cmd run commands:register
+npm.cmd run dev
 ```
 
 O registro publica somente `/ajuda` no escopo escolhido. Com `DISCORD_GUILD_ID` preenchido, o comando é registrado nesse servidor. Para distribuir a aplicação, remova essa variável e registre globalmente. Caso tenha usado o registro de desenvolvimento, remova o comando daquele escopo antes de usar o global no mesmo servidor para evitar duplicidade.
@@ -54,7 +56,7 @@ O modelo segue 1FN, 2FN e 3FN. `guilds` armazena a identidade do servidor. `guil
 O banco de desenvolvimento fica em `data/nimbo.db`, fora do versionamento. Para evoluir o modelo, altere `prisma/schema.prisma` e gere uma migração.
 
 ```powershell
-npm run db:migrate -- --name descricao_da_alteracao
+npm.cmd run db:migrate -- --name descricao_da_alteracao
 ```
 
 O destino previsto é MySQL. A mudança envolve revisar os mapeamentos dos tipos, configurar o provedor e o driver do MySQL, gerar o cliente e iniciar um histórico de migrações específico para esse banco. Se os registros de desenvolvimento precisarem ser preservados, a transferência será feita por exportação e importação com validação. A documentação do [Prisma Migrate](https://www.prisma.io/docs/orm/v7/prisma-migrate/understanding-prisma-migrate/limitations-and-known-issues) descreve a troca de provedor.
@@ -62,9 +64,9 @@ O destino previsto é MySQL. A mudança envolve revisar os mapeamentos dos tipos
 ## Verificação e execução compilada
 
 ```powershell
-npm run check
-npm run build
-npm start
+npm.cmd run check
+npm.cmd run build
+npm.cmd start
 ```
 
 Os testes exercitam migrações reais em um banco temporário, persistência, isolamento entre servidores, concorrência, chaves estrangeiras, interpretação de prefixos e autorização das interações. Para validar a apresentação e o comportamento conectado ao Discord, use uma aplicação de desenvolvimento com as credenciais no `.env`.
