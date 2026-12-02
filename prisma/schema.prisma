@@ -1,0 +1,34 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum CommandMode {
+  SLASH
+  PREFIX
+  BOTH
+}
+
+model Guild {
+  id              String                @id
+  createdAt       DateTime              @default(now())
+  commandSettings GuildCommandSettings?
+
+  @@map("guilds")
+}
+
+model GuildCommandSettings {
+  guildId   String      @id @map("guild_id")
+  mode      CommandMode @default(SLASH)
+  prefix    String      @default("!")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  guild     Guild       @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("guild_command_settings")
+}
