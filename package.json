@@ -1,17 +1,18 @@
 {
   "name": "nimbo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Central de clientes e administração do Nimbo para Discord",
+  "description": "Portal de clientes e administração integrado ao bot Nimbo",
   "type": "module",
   "engines": {
     "node": ">=24.17.0"
   },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "prisma generate && tsc",
+    "predev": "prisma generate && prisma migrate deploy",
+    "dev": "tsx watch --exclude ./src/generated/** --exclude ./web/** src/index.ts --dev",
+    "build": "prisma generate && tsc && vite build --config web/vite.config.ts",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
     "test": "tsx --test tests/*.test.ts",
     "check": "prisma validate && npm run typecheck && npm test",
     "db:generate": "prisma generate",
@@ -24,10 +25,22 @@
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "discord.js": "14.28.1",
-    "dotenv": "18.0.10"
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.3.0",
+    "lucide-react": "1.86.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "@types/express": "5.0.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.1",
     "prisma": "7.10.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"

@@ -1,0 +1,462 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import {
+  Check,
+  Command,
+  LoaderCircle,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+  Terminal,
+  X,
+} from "lucide-react";
+import { api, errorMessage } from "./api";
+import type {
+  Overview,
+  PortalGuild,
+  PortalUser,
+} from "../../src/portal/contracts";
+
+type Client = Overview["clients"][number];
+
+export function SettingsForm({
+  guild,
+  prefixEnabled,
+  onSaved,
+}: {
+  guild: PortalGuild;
+  prefixEnabled: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState(guild.settings.mode);
+  const [prefix, setPrefix] = useState(guild.settings.prefix);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!dirty) {
+      setMode(guild.settings.mode);
+      setPrefix(guild.settings.prefix);
+    }
+  }, [guild.settings.mode, guild.settings.prefix, dirty]);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      await api(`/guilds/${guild.id}/settings`, "PATCH", { mode, prefix });
+      await onSaved();
+      setDirty(false);
+      setSaved(true);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const modes = [
+    {
+      value: "SLASH" as const,
+      title: "Comando de barra",
+      detail: "Use o comando nativo do Discord.",
+      example: "/ajuda",
+      icon: Command,
+    },
+    {
+      value: "PREFIX" as const,
+      title: "Prefixo personalizado",
+      detail: "Escolha como chamar o Nimbo.",
+      example: `${prefix}ajuda`,
+      icon: Terminal,
+    },
+    {
+      value: "BOTH" as const,
+      title: "As duas opções",
+      detail: "Deixe cada membro escolher.",
+      example: `/ajuda ou ${prefix}ajuda`,
+      icon: SlidersHorizontal,
+    },
+  ];
+  return (
+    <form className="settings-form" onSubmit={(event) => void submit(event)}>
+      <section className="panel settings-panel">
+        <div className="section-heading">
+          <div>
+            <h2>Como chamar o Nimbo</h2>
+            <p>Um único comando. A forma de acesso fica por sua conta.</p>
+          </div>
+          <Command size={21} />
+        </div>
+        <div className="mode-options">
+          {modes.map((option) => (
+            <label
+              className={`mode-card ${mode === option.value ? "selected" : ""}`}
+              key={option.value}
+            >
+              <input
+                type="radio"
+                name="mode"
+                value={option.value}
+                checked={mode === option.value}
+                disabled={!prefixEnabled && option.value !== "SLASH"}
+                onChange={() => {
+                  setMode(option.value);
+                  setDirty(true);
+                  setSaved(false);
+                }}
+              />
+              <span className="mode-icon">
+                <option.icon size={23} />
+              </span>
+              <strong>{option.title}</strong>
+              <span>{option.detail}</span>
+              <code>{option.example}</code>
+              <span className="radio-indicator">
+                {mode === option.value && <Check size={12} />}
+              </span>
+            </label>
+          ))}
+        </div>
+        {!prefixEnabled && (
+          <p className="notice">
+            Os comandos por prefixo estão indisponíveis na conexão atual do bot.
+          </p>
+        )}
+        <div className="prefix-section">
+          <div>
+            <h3>Seu prefixo</h3>
+            <p>Personalize o início do comando neste servidor.</p>
+          </div>
+          <label className="prefix-field">
+            <span className="sr-only">Prefixo do comando</span>
+            <input
+              value={prefix}
+              onChange={(event) => {
+                setPrefix(event.target.value);
+                setDirty(true);
+                setSaved(false);
+              }}
+              maxLength={12}
+              required
+              disabled={!prefixEnabled}
+            />
+            <span>ajuda</span>
+          </label>
+        </div>
+        <p className="field-help">
+          Use até 12 caracteres, como !, ? ou nimbo!.
+        </p>
+      </section>
+      <div className="save-bar">
+        <span className={saved ? "saved-label" : "muted"}>
+          {saved ? (
+            <>
+              <Check size={17} /> Configurações salvas
+            </>
+          ) : dirty ? (
+            "Você tem alterações para salvar."
+          ) : (
+            "As configurações são exclusivas deste servidor."
+          )}
+        </span>
+        <button className="button primary" disabled={busy || !dirty}>
+          {busy ? (
+            <LoaderCircle className="spin" size={17} />
+          ) : (
+            <Save size={17} />
+          )}{" "}
+          Salvar alterações
+        </button>
+      </div>
+      {error && (
+        <div className="form-error" role="alert">
+          {error}
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function ClientDialog({
+  client,
+  guilds,
+  onClose,
+  onSaved,
+}: {
+  client?: Client;
+  guilds: PortalGuild[];
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState(client?.guildIds ?? []);
+  const [active, setActive] = useState(client?.active ?? true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = {
+      ...Object.fromEntries(new FormData(event.currentTarget)),
+      guildIds: selected,
+      active,
+    };
+    setBusy(true);
+    setError("");
+    try {
+      await api(
+        client ? `/clients/${client.id}` : "/clients",
+        client ? "PATCH" : "POST",
+        body,
+      );
+      await onSaved();
+      onClose();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="modal"
+      onCancel={onClose}
+      aria-labelledby="client-dialog-title"
+    >
+      <div className="modal-heading">
+        <div>
+          <span className="eyebrow">ADMINISTRAÇÃO</span>
+          <h2 id="client-dialog-title">
+            {client ? "Editar cliente" : "Novo cliente"}
+          </h2>
+        </div>
+        <button
+          className="icon-button"
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar formulário"
+        >
+          <X size={20} />
+        </button>
+      </div>
+      <form onSubmit={(event) => void submit(event)}>
+        <label>
+          Nome
+          <input
+            name="name"
+            defaultValue={client?.name}
+            placeholder="Nome do cliente"
+            required
+            maxLength={80}
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          Email de acesso
+          <input
+            name="email"
+            defaultValue={client?.email}
+            type="email"
+            placeholder="cliente@exemplo.com"
+            required
+            maxLength={191}
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          {client ? "Nova senha" : "Senha de acesso"}
+          <input
+            name="password"
+            type="password"
+            minLength={10}
+            maxLength={128}
+            required={!client}
+            autoComplete="new-password"
+            placeholder={
+              client
+                ? "Preencha para redefinir a senha"
+                : "Pelo menos 10 caracteres"
+            }
+          />
+        </label>
+        {client && (
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={active}
+              onChange={(event) => setActive(event.target.checked)}
+            />{" "}
+            Conta ativa
+          </label>
+        )}
+        <fieldset className="guild-checks">
+          <legend>Servidores do cliente</legend>
+          {guilds.length ? (
+            guilds.map((guild) => (
+              <label key={guild.id} className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(guild.id)}
+                  onChange={(event) =>
+                    setSelected(
+                      event.target.checked
+                        ? [...selected, guild.id]
+                        : selected.filter((id) => id !== guild.id),
+                    )
+                  }
+                />
+                <span>{guild.name}</span>
+              </label>
+            ))
+          ) : (
+            <p>
+              Adicione o Nimbo a um servidor para vinculá-lo a este cliente.
+              Você pode fazer isso depois.
+            </p>
+          )}
+        </fieldset>
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="modal-footer">
+          <button className="button secondary" type="button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button className="button primary" disabled={busy}>
+            {busy && <LoaderCircle className="spin" size={16} />}
+            {client ? "Salvar cliente" : "Cadastrar cliente"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+export function AccountForm({
+  user,
+  onSaved,
+}: {
+  user: PortalUser;
+  onSaved: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      await api("/account", "PATCH", Object.fromEntries(new FormData(form)));
+      await onSaved();
+      setSaved(true);
+      for (const name of ["password", "currentPassword"]) {
+        const input = form.elements.namedItem(name);
+        if (input instanceof HTMLInputElement) input.value = "";
+      }
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={(event) => void submit(event)} className="account-form">
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Seu perfil</h2>
+            <p>Mantenha seus dados de acesso atualizados.</p>
+          </div>
+          <ShieldCheck size={22} />
+        </div>
+        <div className="form-grid">
+          <label>
+            Nome
+            <input
+              name="name"
+              defaultValue={user.name}
+              required
+              maxLength={80}
+              autoComplete="name"
+            />
+          </label>
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              defaultValue={user.email}
+              required
+              maxLength={191}
+              autoComplete="username"
+            />
+          </label>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Alterar senha</h2>
+            <p>Preencha os campos para definir uma nova senha.</p>
+          </div>
+        </div>
+        <div className="form-grid">
+          <label>
+            Senha atual
+            <input
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              maxLength={128}
+            />
+          </label>
+          <label>
+            Nova senha
+            <input
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={10}
+              maxLength={128}
+              placeholder="Pelo menos 10 caracteres"
+            />
+          </label>
+        </div>
+      </section>
+      {error && (
+        <div className="form-error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="save-bar">
+        <span className="saved-label" role="status">
+          {saved && (
+            <>
+              <Check size={17} /> Dados atualizados
+            </>
+          )}
+        </span>
+        <button className="button primary" disabled={busy}>
+          {busy ? (
+            <LoaderCircle className="spin" size={17} />
+          ) : (
+            <Save size={17} />
+          )}{" "}
+          Salvar alterações
+        </button>
+      </div>
+    </form>
+  );
+}
