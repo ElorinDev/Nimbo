@@ -28,6 +28,11 @@ import { BillingService } from "../billing/service.js";
 import { MercadoPagoGateway } from "../billing/gateway.js";
 import { registerBillingRoutes, registerWebhook } from "../billing/routes.js";
 import { guildEntitlement } from "../billing/entitlements.js";
+import { DiscordAccess, DiscordApi, TokenVault } from "./discord.js";
+import { AdminAccounts } from "./accounts.js";
+import { registerAccessRoutes } from "./access-routes.js";
+import { SmtpMailer } from "./mail.js";
+import type { PortalMailer } from "./mail.js";
 
 export interface PortalOptions {
   database: PrismaClient;
@@ -37,6 +42,8 @@ export interface PortalOptions {
   development: boolean;
   billing?: BillingService;
   webhookSecret?: string;
+  discord?: DiscordAccess;
+  mailer?: PortalMailer;
 }
 
 function userFor(response: Response): User {
@@ -73,9 +80,25 @@ function routeId(request: Request): string {
 export function createPortalApp(options: PortalOptions) {
   const { database, repository, bot } = options;
   const app = express();
+  const discord =
+    options.discord ??
+    new DiscordAccess(
+      database,
+      bot,
+      new DiscordApi(options.origin),
+      new TokenVault(),
+    );
+  const accounts = new AdminAccounts(
+    database,
+    options.origin,
+    options.mailer ?? new SmtpMailer(),
+  );
+  app.locals.drainMail = () => accounts.drainMail();
   const billing =
     options.billing ??
     new BillingService(database, new MercadoPagoGateway(options.origin));
+  billing.guildAuthorizer = (user, guildId) => discord.authorize(user, guildId);
+  billing.refreshAccess = (user) => discord.synchronize(user).then(() => {});
   const origin = new URL(options.origin);
   const allowedOrigins = new Set([origin.origin]);
   if (["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)) {
@@ -205,7 +228,8 @@ export function createPortalApp(options: PortalOptions) {
   app.get("/api/session", async (_request, response) => {
     const user = response.locals.user as User | undefined;
     response.json({
-      setupRequired: (await database.user.count()) === 0,
+      setupRequired:
+        (await database.user.count({ where: { role: "ADMIN" } })) === 0,
       user: user ? publicUser(user) : null,
     });
   });
@@ -230,7 +254,7 @@ export function createPortalApp(options: PortalOptions) {
     const passwordHash = await hashPassword(validatePassword(body.password));
     const session = newSession();
     const user = await database.$transaction(async (transaction) => {
-      if ((await transaction.user.count()) > 0)
+      if ((await transaction.user.count({ where: { role: "ADMIN" } })) > 0)
         throw new HttpError(
           409,
           "A conta administradora já foi criada. Entre no portal.",
@@ -361,12 +385,17 @@ export function createPortalApp(options: PortalOptions) {
   }
   app.get("/api/overview", async (_request, response) => {
     const user = userFor(response);
+    const availableGuilds = await discord.synchronize(user);
     const guilds = await visibleGuilds(user);
     const clients =
       user.role === "ADMIN"
         ? await database.user.findMany({
             where: { role: "CLIENT" },
-            include: { assignments: true },
+            include: {
+              assignments: true,
+              credential: { select: { userId: true } },
+              discordAccount: { select: { userId: true } },
+            },
             orderBy: { createdAt: "desc" },
           })
         : [];
@@ -385,11 +414,31 @@ export function createPortalApp(options: PortalOptions) {
       take: 50,
     });
     const overview: Overview = {
+      availableGuilds,
+      discordLinked: Boolean(
+        await database.discordAccount.findUnique({
+          where: { userId: user.id },
+        }),
+      ),
+      discordReady: discord.ready,
+      hasPassword: Boolean(
+        await database.passwordCredential.findUnique({
+          where: { userId: user.id },
+        }),
+      ),
+      billingEmail:
+        (
+          await database.userBillingContact.findUnique({
+            where: { userId: user.id },
+          })
+        )?.email ?? user.email,
       user: publicUser(user),
       bot: bot.status(),
       guilds,
       clients: clients.map((client) => ({
         ...publicUser(client),
+        hasPassword: Boolean(client.credential),
+        discordLinked: Boolean(client.discordAccount),
         guildIds: client.assignments.map((assignment) => assignment.guildId),
       })),
       events: events.map((event) => ({
@@ -408,14 +457,7 @@ export function createPortalApp(options: PortalOptions) {
     const guildId = routeId(request);
     if (!(await database.guild.findUnique({ where: { id: guildId } })))
       throw new HttpError(404, "Servidor não encontrado.");
-    if (
-      user.role !== "ADMIN" &&
-      !(await database.guildAssignment.findUnique({
-        where: { guildId_userId: { guildId, userId: user.id } },
-      }))
-    ) {
-      throw new HttpError(403, "Este servidor está vinculado a outra conta.");
-    }
+    await discord.authorize(user, guildId);
     const body = bodyFor(request);
     const mode = text(body.mode);
     const prefix = typeof body.prefix === "string" ? body.prefix : "";
@@ -511,14 +553,30 @@ export function createPortalApp(options: PortalOptions) {
   app.patch("/api/clients/:id", async (request, response) => {
     const actor = adminFor(response);
     const id = routeId(request);
-    if (!(await database.user.findFirst({ where: { id, role: "CLIENT" } })))
-      throw new HttpError(404, "Cliente não encontrado.");
+    const target = await database.user.findFirst({
+      where: { id, role: "CLIENT" },
+      include: {
+        discordAccount: { select: { userId: true } },
+        credential: { select: { userId: true } },
+      },
+    });
+    if (!target) throw new HttpError(404, "Cliente não encontrado.");
     const body = bodyFor(request);
-    const identity = validateIdentity(body);
+    const name = text(body.name);
+    if (!name || name.length > 80)
+      throw new HttpError(400, "Informe um nome com até 80 caracteres.");
+    const identity = target.discordAccount
+      ? { name, email: target.email }
+      : validateIdentity(body);
+    if (body.password && !target.credential)
+      throw new HttpError(
+        400,
+        "Esta conta acessa pelo Discord e não possui senha local.",
+      );
     if (typeof body.active !== "boolean")
       throw new HttpError(400, "Escolha o estado da conta.");
     const active = body.active;
-    const guildIds = await selectedGuildIds(body);
+    const guildIds = target.discordAccount ? [] : await selectedGuildIds(body);
     const passwordHash = body.password
       ? await hashPassword(validatePassword(body.password))
       : undefined;
@@ -535,8 +593,9 @@ export function createPortalApp(options: PortalOptions) {
         });
       if (!active || passwordHash)
         await transaction.webSession.deleteMany({ where: { userId: id } });
-      await transaction.guildAssignment.deleteMany({ where: { userId: id } });
-      for (const guildId of guildIds) {
+      if (!target.discordAccount)
+        await transaction.guildAssignment.deleteMany({ where: { userId: id } });
+      for (const guildId of target.discordAccount ? [] : guildIds) {
         await transaction.guild.upsert({
           where: { id: guildId },
           create: { id: guildId },
@@ -560,7 +619,19 @@ export function createPortalApp(options: PortalOptions) {
   app.patch("/api/account", async (request, response) => {
     const user = userFor(response);
     const body = bodyFor(request);
-    const identity = validateIdentity(body);
+    const linked = Boolean(
+      await database.discordAccount.findUnique({ where: { userId: user.id } }),
+    );
+    const name = text(body.name);
+    if (!name || name.length > 80)
+      throw new HttpError(400, "Informe um nome com até 80 caracteres.");
+    const identity = linked
+      ? { name, email: user.email }
+      : validateIdentity(body);
+    const billingEmail =
+      user.role === "CLIENT" && text(body.billingEmail)
+        ? validateIdentity({ name, email: body.billingEmail }).email
+        : undefined;
     let passwordHash: string | undefined;
     if (body.password) {
       const password = validatePassword(body.password);
@@ -578,6 +649,15 @@ export function createPortalApp(options: PortalOptions) {
     }
     const renewed = passwordHash ? newSession() : undefined;
     const updated = await database.$transaction(async (transaction) => {
+      await transaction.passwordReset.deleteMany({
+        where: { userId: user.id },
+      });
+      if (billingEmail)
+        await transaction.userBillingContact.upsert({
+          where: { userId: user.id },
+          create: { userId: user.id, email: billingEmail },
+          update: { email: billingEmail },
+        });
       const account = await transaction.user.update({
         where: { id: user.id },
         data: identity,
@@ -612,6 +692,7 @@ export function createPortalApp(options: PortalOptions) {
       });
     response.json({ user: publicUser(updated) });
   });
+  registerAccessRoutes(app, discord, accounts);
   registerBillingRoutes(app, billing);
   app.use("/api", () => {
     throw new HttpError(404, "Esta operação não foi encontrada.");
@@ -632,12 +713,10 @@ export function createPortalApp(options: PortalOptions) {
       "code" in error &&
       ["P2034", "P2028", "P1008"].includes(String(error.code))
     ) {
-      response
-        .status(409)
-        .json({
-          error:
-            "Outra alteração está em andamento. Atualize a página e tente novamente.",
-        });
+      response.status(409).json({
+        error:
+          "Outra alteração está em andamento. Atualize a página e tente novamente.",
+      });
       return;
     }
     if (

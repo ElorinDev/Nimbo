@@ -286,9 +286,13 @@ export function Billing({
     overview.guilds.find((guild) => guild.id === id)?.name ?? id;
   const entitlement = data?.entitlements.find((row) => row.guildId === guildId);
   const guildSubscriptions =
-    data?.subscriptions.filter((row) => admin || row.guildId === guildId) ?? [];
+    data?.subscriptions.filter(
+      (row) => admin || !guildId || row.guildId === guildId,
+    ) ?? [];
   const invoices =
-    data?.invoices.filter((row) => admin || row.guildId === guildId) ?? [];
+    data?.invoices.filter(
+      (row) => admin || !guildId || row.guildId === guildId,
+    ) ?? [];
   return (
     <div className="billing-page">
       {error && (
@@ -371,11 +375,8 @@ export function Billing({
                   aria-label="Servidor da assinatura"
                   value={guildId}
                   onChange={(event) => setGuildId(event.target.value)}
-                  disabled={!overview.guilds.length}
                 >
-                  {!overview.guilds.length && (
-                    <option value="">Nenhum servidor vinculado</option>
-                  )}
+                  <option value="">Todas as minhas cobranças</option>
                   {overview.guilds.map((guild) => (
                     <option value={guild.id} key={guild.id}>
                       {guild.name}

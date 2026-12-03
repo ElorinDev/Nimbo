@@ -33,17 +33,21 @@ model Guild {
 }
 
 model User {
-  id            String              @id @default(cuid())
-  name          String
-  email         String              @unique
-  role          UserRole            @default(CLIENT)
-  active        Boolean             @default(true)
-  createdAt     DateTime            @default(now()) @map("created_at")
-  credential    PasswordCredential?
-  sessions      WebSession[]
-  assignments   GuildAssignment[]
-  auditEvents   AuditEvent[]
-  subscriptions Subscription[]
+  id               String               @id @default(cuid())
+  name             String
+  email            String?              @unique
+  role             UserRole             @default(CLIENT)
+  active           Boolean              @default(true)
+  createdAt        DateTime             @default(now()) @map("created_at")
+  credential       PasswordCredential?
+  sessions         WebSession[]
+  assignments      GuildAssignment[]
+  auditEvents      AuditEvent[]
+  subscriptions    Subscription[]
+  discordAccount   DiscordAccount?
+  reviewedRequests AdminAccessRequest[]
+  passwordReset    PasswordReset?
+  billingContact   UserBillingContact?
 
   @@map("users")
 }
@@ -57,11 +61,12 @@ model PasswordCredential {
 }
 
 model WebSession {
-  tokenHash String   @id @map("token_hash")
-  userId    String   @map("user_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  expiresAt DateTime @map("expires_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash     String         @id @map("token_hash")
+  userId        String         @map("user_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  expiresAt     DateTime       @map("expires_at")
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauthAttempts OAuthAttempt[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -215,4 +220,71 @@ model BillingWebhook {
   processedAt DateTime @default(now()) @map("processed_at")
 
   @@map("billing_webhooks")
+}
+
+model DiscordAccount {
+  userId       String   @id @map("user_id")
+  discordId    String   @unique @map("discord_id")
+  accessToken  String   @map("access_token")
+  refreshToken String   @map("refresh_token")
+  expiresAt    DateTime @map("expires_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("discord_accounts")
+}
+
+model OAuthAttempt {
+  stateHash   String      @id @map("state_hash")
+  browserHash String      @map("browser_hash")
+  verifier    String
+  action      String
+  guildId     String?     @map("guild_id")
+  sessionHash String?     @map("session_hash")
+  expiresAt   DateTime    @map("expires_at")
+  session     WebSession? @relation(fields: [sessionHash], references: [tokenHash], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([sessionHash])
+  @@map("oauth_attempts")
+}
+
+model AdminAccessRequest {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  status       String       @default("PENDING")
+  reviewedById String?      @map("reviewed_by_id")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  reviewedAt   DateTime?    @map("reviewed_at")
+  reviewedBy   User?        @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  invite       AdminInvite?
+
+  @@index([reviewedById])
+  @@map("admin_access_requests")
+}
+
+model AdminInvite {
+  tokenHash String             @id @map("token_hash")
+  requestId String             @unique @map("request_id")
+  expiresAt DateTime           @map("expires_at")
+  request   AdminAccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@map("admin_invites")
+}
+
+model PasswordReset {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @unique @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
+}
+
+model UserBillingContact {
+  userId String @id @map("user_id")
+  email  String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_billing_contacts")
 }

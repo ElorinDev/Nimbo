@@ -784,13 +784,171 @@ legend {
   padding: 48px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-top: clamp(38px, 12dvh, 120px);
   align-items: center;
   position: relative;
 }
 .auth-form-card {
   width: 100%;
   max-width: 390px;
+}
+.auth-area-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  gap: 4px;
+  background: #f0f4f8;
+  border-radius: 10px;
+  margin-bottom: 28px;
+}
+.auth-area-nav a {
+  text-align: center;
+  padding: 10px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 7px;
+  color: #66758c;
+}
+.auth-area-nav a.active {
+  background: #fff;
+  color: #087e9f;
+  box-shadow: 0 2px 5px #1823380c;
+}
+.auth-action-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid #e5eaf0;
+  margin-bottom: 24px;
+}
+.auth-action-tabs button {
+  background: none;
+  border: 0;
+  padding: 0 0 12px;
+  color: #718098;
+  font-size: 14px;
+}
+.auth-action-tabs button.active {
+  color: #087e9f;
+  border-bottom: 2px solid #099fc5;
+  font-weight: 650;
+}
+.auth-account-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 20px;
+  font-size: 14px;
+}
+.auth-account-links button,
+.discord-login > button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: #087e9f;
+}
+.discord-button {
+  background: #5865f2;
+  color: #fff;
+  justify-content: center;
+  min-height: 48px;
+  gap: 10px;
+}
+.discord-button:hover {
+  background: #4752c4;
+}
+.discord-button.disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.discord-login {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.discord-login ol {
+  color: #6b778b;
+  font-size: 14px;
+  padding-left: 22px;
+  margin: 0;
+  line-height: 1.8;
+}
+.discord-login > button {
+  text-align: left;
+  font-size: 14px;
+}
+.discord-login .notice {
+  margin: 0;
+}
+.discord-connection,
+.invite-result {
+  padding: 24px;
+  margin-bottom: 24px;
+}
+.discord-connection .section-heading p {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.discord-connection h3 {
+  margin: 24px 0 16px;
+}
+.available-guilds {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.available-guilds article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e4e9f1;
+  border-radius: 10px;
+}
+.available-guilds strong {
+  flex: 1;
+}
+.discord-connection .billing-note {
+  margin-top: 16px;
+}
+.access-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.access-page .info-note,
+.access-page .invite-result {
+  margin: 0;
+}
+.access-heading {
+  padding: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.invite-result label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  margin: 20px 0;
+}
+.invite-result input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .available-guilds article {
+    flex-wrap: wrap;
+  }
+  .available-guilds strong {
+    min-width: 150px;
+  }
 }
 .auth-icon {
   display: inline-flex;

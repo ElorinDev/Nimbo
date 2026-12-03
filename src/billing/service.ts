@@ -14,6 +14,8 @@ function asDate(value: string): Date {
   return date;
 }
 export class BillingService {
+  guildAuthorizer?: (user: User, guildId: string) => Promise<void>;
+  refreshAccess?: (user: User) => Promise<void>;
   private syncing = new Map<string, Promise<void>>();
   constructor(
     readonly database: PrismaClient,
@@ -22,6 +24,7 @@ export class BillingService {
   async authorize(user: User, guildId: string) {
     if (!(await this.database.guild.findUnique({ where: { id: guildId } })))
       throw new HttpError(404, "Servidor não encontrado.");
+    if (this.guildAuthorizer) return this.guildAuthorizer(user, guildId);
     if (
       user.role !== "ADMIN" &&
       !(await this.database.guildAssignment.findUnique({
@@ -37,6 +40,17 @@ export class BillingService {
     expectedPriceId: string,
   ) {
     await this.authorize(user, guildId);
+    const payerEmail =
+      (
+        await this.database.userBillingContact.findUnique({
+          where: { userId: user.id },
+        })
+      )?.email ?? user.email;
+    if (!payerEmail)
+      throw new HttpError(
+        400,
+        "Preencha seu email de cobrança em Minha conta antes de contratar um plano.",
+      );
     if (!this.gateway.ready)
       throw new HttpError(
         503,
@@ -109,7 +123,7 @@ export class BillingService {
       const remote = await this.gateway.create({
         reference: subscription.id,
         reason: `Nimbo · ${price.plan.name} · ${guildId}`,
-        email: user.email,
+        email: payerEmail,
         amountCents: price.amountCents,
         everyMonths: price.everyMonths,
       });
@@ -302,7 +316,6 @@ export class BillingService {
       where: { id },
     });
     if (!local) throw new HttpError(404, "Assinatura não encontrada.");
-    await this.authorize(user, local.guildId);
     if (local.userId !== user.id && user.role !== "ADMIN")
       throw new HttpError(
         403,

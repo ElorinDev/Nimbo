@@ -87,6 +87,7 @@ async function main(): Promise<void> {
     shuttingDown = true;
     clearInterval(timer);
     await pollRunning;
+    await app.locals.drainMail();
     await bot.stop();
     await closePreview?.();
     server.closeAllConnections();

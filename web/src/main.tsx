@@ -64,6 +64,15 @@ function PortalApp() {
     user: PortalUser | null;
   }>();
   const [error, setError] = useState("");
+  const [authLink, setAuthLink] = useState(() =>
+    /^#(cadastro|recuperar)/u.test(window.location.hash),
+  );
+  useEffect(() => {
+    const update = () =>
+      setAuthLink(/^#(cadastro|recuperar)/u.test(window.location.hash));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   async function load() {
     setError("");
     try {
@@ -94,7 +103,7 @@ function PortalApp() {
         <p>Preparando seu portal…</p>
       </main>
     );
-  if (!session.user)
+  if (!session.user || authLink)
     return (
       <Auth
         setup={session.setupRequired}

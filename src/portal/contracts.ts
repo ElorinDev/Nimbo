@@ -1,7 +1,7 @@
 export interface PortalUser {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   role: "ADMIN" | "CLIENT";
   active: boolean;
   createdAt: string;
@@ -42,10 +42,19 @@ export interface PortalEvent {
 }
 
 export interface Overview {
+  availableGuilds: { id: string; name: string; iconUrl: string | null }[];
+  discordLinked: boolean;
+  discordReady: boolean;
+  hasPassword: boolean;
+  billingEmail: string | null;
   user: PortalUser;
   bot: BotStatus;
   guilds: PortalGuild[];
-  clients: (PortalUser & { guildIds: string[] })[];
+  clients: (PortalUser & {
+    guildIds: string[];
+    hasPassword: boolean;
+    discordLinked: boolean;
+  })[];
   events: PortalEvent[];
 }
 
