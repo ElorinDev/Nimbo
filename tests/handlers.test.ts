@@ -15,6 +15,7 @@ function repositoryStub() {
   let writes = 0;
   const repository = {
     async get() { reads += 1; return settings; },
+    async getForExecution() { reads += 1; return settings; },
     async setMode(_guildId: string, mode: CommandMode) { writes += 1; settings = { ...settings, mode }; return settings; },
     async setPrefix(_guildId: string, prefix: string) { writes += 1; settings = { ...settings, prefix }; return settings; },
   } as unknown as SettingsRepository;

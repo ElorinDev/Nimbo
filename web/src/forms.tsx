@@ -121,7 +121,9 @@ export function SettingsForm({
         </div>
         {!prefixEnabled && (
           <p className="notice">
-            Os comandos por prefixo estão indisponíveis na conexão atual do bot.
+            {guild.entitlement.features.includes("CUSTOM_PREFIX")
+              ? "Os comandos por prefixo estão indisponíveis na conexão atual do bot."
+              : "Seu plano não inclui prefixo personalizado. O comando /ajuda continua disponível. Consulte Planos e cobrança para ver os recursos de cada plano."}
           </p>
         )}
         <div className="prefix-section">

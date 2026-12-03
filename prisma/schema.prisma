@@ -21,26 +21,29 @@ enum UserRole {
 }
 
 model Guild {
-  id              String                @id
-  createdAt       DateTime              @default(now())
-  commandSettings GuildCommandSettings?
-  assignments     GuildAssignment[]
-  auditEvents     AuditEvent[]
+  id                String                @id
+  createdAt         DateTime              @default(now())
+  commandSettings   GuildCommandSettings?
+  assignments       GuildAssignment[]
+  auditEvents       AuditEvent[]
+  subscriptions     Subscription[]
+  subscriptionLease SubscriptionLease?
 
   @@map("guilds")
 }
 
 model User {
-  id          String            @id @default(cuid())
-  name        String
-  email       String            @unique
-  role        UserRole          @default(CLIENT)
-  active      Boolean           @default(true)
-  createdAt   DateTime          @default(now()) @map("created_at")
-  credential  PasswordCredential?
-  sessions    WebSession[]
-  assignments GuildAssignment[]
-  auditEvents AuditEvent[]
+  id            String              @id @default(cuid())
+  name          String
+  email         String              @unique
+  role          UserRole            @default(CLIENT)
+  active        Boolean             @default(true)
+  createdAt     DateTime            @default(now()) @map("created_at")
+  credential    PasswordCredential?
+  sessions      WebSession[]
+  assignments   GuildAssignment[]
+  auditEvents   AuditEvent[]
+  subscriptions Subscription[]
 
   @@map("users")
 }
@@ -101,4 +104,115 @@ model GuildCommandSettings {
   guild     Guild       @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@map("guild_command_settings")
+}
+
+model Feature {
+  code        String        @id
+  name        String
+  description String
+  plans       PlanFeature[]
+
+  @@map("features")
+}
+
+model Plan {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  name        String
+  description String
+  active      Boolean       @default(true)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  features    PlanFeature[]
+  prices      PlanPrice[]
+
+  @@map("plans")
+}
+
+model PlanFeature {
+  planId      String  @map("plan_id")
+  featureCode String  @map("feature_code")
+  plan        Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  feature     Feature @relation(fields: [featureCode], references: [code], onDelete: Restrict)
+
+  @@id([planId, featureCode])
+  @@index([featureCode])
+  @@map("plan_features")
+}
+
+model PlanPrice {
+  id            String         @id @default(cuid())
+  planId        String         @map("plan_id")
+  amountCents   Int            @map("amount_cents")
+  everyMonths   Int            @map("every_months")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  plan          Plan           @relation(fields: [planId], references: [id], onDelete: Restrict)
+  subscriptions Subscription[]
+
+  @@index([planId, createdAt])
+  @@map("plan_prices")
+}
+
+enum SubscriptionStatus {
+  CREATING
+  PENDING
+  AUTHORIZED
+  PAUSED
+  CANCELLED
+  FAILED
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  guildId           String             @map("guild_id")
+  userId            String             @map("user_id")
+  priceId           String             @map("price_id")
+  providerId        String?            @unique @map("provider_id")
+  checkoutUrl       String?            @map("checkout_url")
+  status            SubscriptionStatus @default(CREATING)
+  providerUpdatedAt DateTime?          @map("provider_updated_at")
+  lastSyncedAt      DateTime?          @map("last_synced_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  guild             Guild              @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  price             PlanPrice          @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  invoices          BillingInvoice[]
+  lease             SubscriptionLease?
+
+  @@index([guildId, createdAt])
+  @@index([userId])
+  @@index([priceId])
+  @@index([lastSyncedAt])
+  @@map("subscriptions")
+}
+
+// Reserva atômica por servidor. O histórico de assinaturas permanece separado.
+model SubscriptionLease {
+  guildId        String        @id @map("guild_id")
+  subscriptionId String?       @unique @map("subscription_id")
+  guild          Guild         @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@map("subscription_leases")
+}
+
+model BillingInvoice {
+  id                String       @id // Identificador da fatura autorizada do Mercado Pago.
+  subscriptionId    String       @map("subscription_id")
+  paymentId         String?      @unique @map("payment_id")
+  status            String
+  dueAt             DateTime     @map("due_at")
+  providerUpdatedAt DateTime     @map("provider_updated_at")
+  subscription      Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, dueAt])
+  @@map("billing_invoices")
+}
+
+model BillingWebhook {
+  key         String   @id
+  topic       String
+  resourceId  String   @map("resource_id")
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("billing_webhooks")
 }

@@ -20,6 +20,7 @@ import { buildPanel, customId, parseCustomId, prefixModal, requiresAdministratio
 import type { PanelContext, PanelPage } from "./panels.js";
 import { effectiveMode, isCommandMode, isPrefixHelp, isValidPrefix } from "./settings.js";
 import type { Settings, SettingsRepository } from "./settings.js";
+import { HttpError } from "./portal/auth.js";
 
 type CachedInteraction = ChatInputCommandInteraction<"cached"> | ButtonInteraction<"cached">
   | StringSelectMenuInteraction<"cached"> | ModalSubmitInteraction<"cached">;
@@ -56,7 +57,7 @@ async function loadContext(
     interaction.user,
     interaction.guild,
     interaction.client.user,
-    await settings.get(interaction.guildId),
+    await settings.getForExecution(interaction.guildId),
     interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild),
     prefixEnabled,
   );
@@ -188,7 +189,7 @@ export async function handleMessage(
   if (!prefixEnabled || !message.inGuild() || message.author.bot || message.webhookId
     || !message.content.trimEnd().toLowerCase().endsWith("ajuda")) return;
 
-  const settings = await repository.get(message.guildId);
+  const settings = await repository.getForExecution(message.guildId);
   if (!isPrefixHelp(message.content, settings)) return;
 
   const context = contextFor(
@@ -205,7 +206,7 @@ export async function handleMessage(
 export async function reportInteractionError(interaction: Interaction, error: unknown): Promise<void> {
   console.error("[Nimbo] Falha ao processar uma interação.", error instanceof Error ? error.message : "Erro desconhecido.");
   if (!interaction.isRepliable()) return;
-  const content = "O Nimbo encontrou um problema ao abrir este menu. Tente novamente em instantes.";
+  const content = error instanceof HttpError && error.status === 403 ? error.message : "O Nimbo encontrou um problema ao abrir este menu. Tente novamente em instantes.";
   try {
     if (interaction.deferred) {
       await interaction.editReply({ content, embeds: [], components: [] });

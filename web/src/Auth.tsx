@@ -8,7 +8,7 @@ import {
   Users,
   LoaderCircle,
 } from "lucide-react";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, portalArea } from "./api";
 import type { PortalUser } from "../../src/portal/contracts";
 
 export function Auth({
@@ -18,6 +18,9 @@ export function Auth({
   setup: boolean;
   onLogin: (user: PortalUser) => void;
 }) {
+  const admin = portalArea === "admin";
+  const needsAdmin = setup && !admin;
+  setup = setup && admin;
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -80,13 +83,25 @@ export function Auth({
             <ShieldCheck size={25} />
           </div>
           <span className="eyebrow">
-            {setup ? "PRIMEIRO ACESSO" : "SEU WORKSPACE"}
+            {setup
+              ? "PRIMEIRO ACESSO"
+              : admin
+                ? "ADMINISTRAÇÃO"
+                : "ÁREA DO CLIENTE"}
           </span>
-          <h2>{setup ? "Vamos começar?" : "Bem-vindo de volta."}</h2>
+          <h2>
+            {setup
+              ? "Vamos começar?"
+              : admin
+                ? "Bem-vindo à administração."
+                : "Seus servidores esperam você."}
+          </h2>
           <p>
             {setup
               ? "Crie sua conta de administrador para preparar o portal do Nimbo."
-              : "Entre na sua conta para acessar seus servidores e configurações."}
+              : admin
+                ? "Entre com sua conta administrativa para gerenciar o Nimbo."
+                : "Entre com sua conta de cliente para configurar seus servidores e planos."}
           </p>
           <form onSubmit={(event) => void submit(event)}>
             {setup && (
@@ -142,7 +157,16 @@ export function Auth({
                 {error}
               </div>
             )}
-            <button className="button primary auth-submit" disabled={busy}>
+            {needsAdmin && (
+              <p role="status">
+                O portal está sendo preparado. O primeiro acesso deve ser feito
+                pela administração.
+              </p>
+            )}
+            <button
+              className="button primary auth-submit"
+              disabled={busy || needsAdmin}
+            >
               {busy && <LoaderCircle className="spin" size={17} />}
               {setup ? "Criar conta e abrir portal" : "Entrar no portal"}
             </button>
@@ -155,6 +179,12 @@ export function Auth({
                 : "Precisa de acesso? Fale com a administração do Nimbo."}
             </span>
           </div>
+          <a
+            className="text-link switch-portal"
+            href={admin ? "/clientes" : "/administracao"}
+          >
+            {admin ? "Ir para a área do cliente" : "Ir para a administração"}
+          </a>
         </div>
         <div className="auth-bottom">Seu servidor, do seu jeito.</div>
       </section>

@@ -76,12 +76,13 @@ export function newSession() {
 
 export function readSessionCookie(
   header: string | undefined,
+  cookieName = sessionCookie,
 ): string | undefined {
   const cookie = header
     ?.split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${sessionCookie}=`));
-  const token = cookie?.slice(sessionCookie.length + 1);
+    .find((part) => part.startsWith(`${cookieName}=`));
+  const token = cookie?.slice(cookieName.length + 1);
   return token && /^[0-9a-f]{64}$/u.test(token) ? token : undefined;
 }
 

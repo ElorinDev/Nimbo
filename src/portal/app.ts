@@ -24,6 +24,10 @@ import {
   verifyPassword,
 } from "./auth.js";
 import type { Overview, PortalGuild } from "./contracts.js";
+import { BillingService } from "../billing/service.js";
+import { MercadoPagoGateway } from "../billing/gateway.js";
+import { registerBillingRoutes, registerWebhook } from "../billing/routes.js";
+import { guildEntitlement } from "../billing/entitlements.js";
 
 export interface PortalOptions {
   database: PrismaClient;
@@ -31,6 +35,8 @@ export interface PortalOptions {
   bot: PortalBot;
   origin: string;
   development: boolean;
+  billing?: BillingService;
+  webhookSecret?: string;
 }
 
 function userFor(response: Response): User {
@@ -67,6 +73,9 @@ function routeId(request: Request): string {
 export function createPortalApp(options: PortalOptions) {
   const { database, repository, bot } = options;
   const app = express();
+  const billing =
+    options.billing ??
+    new BillingService(database, new MercadoPagoGateway(options.origin));
   const origin = new URL(options.origin);
   const allowedOrigins = new Set([origin.origin]);
   if (["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)) {
@@ -116,6 +125,20 @@ export function createPortalApp(options: PortalOptions) {
     next();
   });
   app.use(express.json({ limit: "16kb" }));
+  // Cada área possui cookie próprio e validação do papel no servidor.
+  app.use((request, response, next) => {
+    const area = /^\/api\/(admin|client)(?=\/|\?|$)/u.exec(request.url)?.[1];
+    response.locals.portalRole =
+      area === "admin" ? "ADMIN" : area === "client" ? "CLIENT" : null;
+    response.locals.cookieName = area ? `nimbo_${area}_session` : sessionCookie;
+    if (area) request.url = request.url.replace(`/api/${area}`, "/api");
+    next();
+  });
+  registerWebhook(
+    app,
+    billing,
+    options.webhookSecret ?? process.env.MERCADO_PAGO_WEBHOOK_SECRET ?? "",
+  );
   app.use("/api", (request, response, next) => {
     response.setHeader("Cache-Control", "no-store");
     if (
@@ -143,19 +166,35 @@ export function createPortalApp(options: PortalOptions) {
     }),
   );
   app.use("/api", async (request, response, next) => {
-    const token = readSessionCookie(request.get("cookie"));
+    const token = readSessionCookie(
+      request.get("cookie"),
+      response.locals.cookieName as string,
+    );
     if (token) {
       const hash = tokenHash(token);
       const session = await database.webSession.findUnique({
         where: { tokenHash: hash },
         include: { user: true },
       });
-      if (session && session.expiresAt > new Date() && session.user.active) {
+      if (
+        session &&
+        session.expiresAt > new Date() &&
+        session.user.active &&
+        (!response.locals.portalRole ||
+          session.user.role === response.locals.portalRole)
+      ) {
         response.locals.user = session.user;
         response.locals.sessionHash = hash;
       } else {
-        await database.webSession.deleteMany({ where: { tokenHash: hash } });
-        response.clearCookie(sessionCookie, cookieOptions);
+        if (
+          session &&
+          (session.expiresAt <= new Date() || !session.user.active)
+        )
+          await database.webSession.deleteMany({ where: { tokenHash: hash } });
+        response.clearCookie(
+          response.locals.cookieName as string,
+          cookieOptions,
+        );
       }
     }
     next();
@@ -171,6 +210,11 @@ export function createPortalApp(options: PortalOptions) {
     });
   });
   app.post("/api/auth/setup", async (request, response) => {
+    if (response.locals.portalRole === "CLIENT")
+      throw new HttpError(
+        403,
+        "O primeiro administrador deve ser criado na área de Administração.",
+      );
     if (
       !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
         request.socket.remoteAddress ?? "",
@@ -210,7 +254,7 @@ export function createPortalApp(options: PortalOptions) {
       });
       return created;
     });
-    response.cookie(sessionCookie, session.token, {
+    response.cookie(response.locals.cookieName as string, session.token, {
       ...cookieOptions,
       maxAge: sessionLifetime,
     });
@@ -230,7 +274,11 @@ export function createPortalApp(options: PortalOptions) {
       password,
       user?.credential?.passwordHash,
     );
-    if (!user?.active || !valid)
+    if (
+      !user?.active ||
+      !valid ||
+      (response.locals.portalRole && response.locals.portalRole !== user.role)
+    )
       throw new HttpError(401, "Email ou senha inválidos.");
     const session = newSession();
     await database.$transaction([
@@ -249,7 +297,7 @@ export function createPortalApp(options: PortalOptions) {
         },
       }),
     ]);
-    response.cookie(sessionCookie, session.token, {
+    response.cookie(response.locals.cookieName as string, session.token, {
       ...cookieOptions,
       maxAge: sessionLifetime,
     });
@@ -259,7 +307,7 @@ export function createPortalApp(options: PortalOptions) {
     const hash = response.locals.sessionHash as string | undefined;
     if (hash)
       await database.webSession.deleteMany({ where: { tokenHash: hash } });
-    response.clearCookie(sessionCookie, cookieOptions);
+    response.clearCookie(response.locals.cookieName as string, cookieOptions);
     response.json({ success: true });
   });
 
@@ -297,6 +345,7 @@ export function createPortalApp(options: PortalOptions) {
           iconUrl: current?.iconUrl ?? null,
           members: current?.members ?? null,
           installed: Boolean(current),
+          entitlement: await guildEntitlement(database, row.id),
           settings: {
             mode: settings.mode,
             prefix: settings.prefix,
@@ -379,6 +428,16 @@ export function createPortalApp(options: PortalOptions) {
       throw new HttpError(
         400,
         "Os comandos por prefixo estão indisponíveis. Escolha /ajuda.",
+      );
+    if (
+      mode !== "SLASH" &&
+      !(await guildEntitlement(database, guildId)).features.includes(
+        "CUSTOM_PREFIX",
+      )
+    )
+      throw new HttpError(
+        403,
+        "O plano deste servidor não inclui prefixo personalizado.",
       );
     const settings = await repository.setConfiguration(
       guildId,
@@ -547,12 +606,13 @@ export function createPortalApp(options: PortalOptions) {
       return account;
     });
     if (renewed)
-      response.cookie(sessionCookie, renewed.token, {
+      response.cookie(response.locals.cookieName as string, renewed.token, {
         ...cookieOptions,
         maxAge: sessionLifetime,
       });
     response.json({ user: publicUser(updated) });
   });
+  registerBillingRoutes(app, billing);
   app.use("/api", () => {
     throw new HttpError(404, "Esta operação não foi encontrada.");
   });
@@ -564,6 +624,20 @@ export function createPortalApp(options: PortalOptions) {
   ) => {
     if (error instanceof HttpError) {
       response.status(error.status).json({ error: error.message });
+      return;
+    }
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      ["P2034", "P2028", "P1008"].includes(String(error.code))
+    ) {
+      response
+        .status(409)
+        .json({
+          error:
+            "Outra alteração está em andamento. Atualize a página e tente novamente.",
+        });
       return;
     }
     if (
@@ -585,12 +659,10 @@ export function createPortalApp(options: PortalOptions) {
       "status" in error &&
       error.status === 413
     ) {
-      response
-        .status(413)
-        .json({
-          error:
-            "O formulário excedeu o tamanho permitido. Reduza os dados enviados.",
-        });
+      response.status(413).json({
+        error:
+          "O formulário excedeu o tamanho permitido. Reduza os dados enviados.",
+      });
       return;
     }
     console.error(
