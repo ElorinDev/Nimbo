@@ -145,6 +145,26 @@ export function createPortalApp(options: PortalOptions) {
         .json({ error: "Acesse o portal pelo endereço configurado." });
       return;
     }
+    // A página e o OAuth precisam usar a mesma origem para compartilhar cookies.
+    // Normaliza os aliases locais já permitidos antes de abrir uma sessão.
+    if (
+      ["GET", "HEAD"].includes(request.method) &&
+      request.get("host") !== origin.host &&
+      [
+        "/",
+        "/clientes",
+        "/clientes/",
+        "/administracao",
+        "/administracao/",
+      ].includes(request.path)
+    ) {
+      const canonical = new URL(origin);
+      canonical.pathname = request.path;
+      canonical.search = new URL(request.originalUrl, origin).search;
+      response.setHeader("Cache-Control", "no-store");
+      response.redirect(302, canonical.href);
+      return;
+    }
     next();
   });
   app.use(express.json({ limit: "16kb" }));

@@ -44,6 +44,8 @@ Para configurar o login, siga a [documentação OAuth2 do Discord](https://docs.
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
+Os aliases locais permitidos, como `127.0.0.1` e `localhost`, são encaminhados para a origem definida em `PUBLIC_ORIGIN` ao abrir o portal ou iniciar o login Discord. Assim, a autorização e seus cookies usam o mesmo endereço do callback cadastrado.
+
 O fluxo utiliza código de autorização com PKCE S256, estado de uso único com validade de 10 minutos e vínculo com cookie HttpOnly do navegador. Tokens de acesso e renovação são criptografados com AES-256-GCM no servidor. As consultas percorrem a paginação dos servidores e verificam permissões novamente nas operações de configuração. Uma autorização revogada falha sem conceder acesso pelos vínculos antigos.
 
 O email de acesso pode ficar vazio quando o Discord não fornece email verificado ou quando ele já pertence a uma conta administrativa. O **Email para cobranças**, editável em Minha conta, é um contato separado e pode coincidir com outro email do portal. Ele é necessário para contratar Premium. O contratante mantém a consulta e o cancelamento de suas próprias cobranças ao perder permissão sobre um servidor. Em Planos e cobrança, selecione **Todas as minhas cobranças** para encontrar esse histórico.

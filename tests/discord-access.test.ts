@@ -514,6 +514,56 @@ test("a administração edita clientes Discord sem email ou senha local e não s
   );
 });
 
+test("aliases locais abrem o portal na origem configurada e preservam caminho e query", async () => {
+  const alias = new URL(origin);
+  alias.hostname = "localhost";
+  for (const path of [
+    "/",
+    "/clientes",
+    "/administracao",
+    "/clientes/?view=login",
+  ]) {
+    const response = await fetch(alias.origin + path, { redirect: "manual" });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), origin + path);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.getSetCookie().length, 0);
+  }
+});
+
+test("o início do OAuth troca de origem antes de emitir cookies e preserva apenas a intenção permitida", async () => {
+  const alias = new URL(origin);
+  alias.hostname = "localhost";
+  const count = await database.oAuthAttempt.count();
+  for (const [query, expected] of [
+    ["", ""],
+    ["?intent=link&returnTo=https://example.invalid", "?intent=link"],
+    [
+      "?intent=install&guildId=" + candidateId,
+      "?intent=install&guildId=" + candidateId,
+    ],
+  ]) {
+    const response = await fetch(
+      alias.origin + "/api/client/auth/discord/start" + query,
+      { redirect: "manual" },
+    );
+    assert.equal(response.status, 302);
+    assert.equal(
+      response.headers.get("location"),
+      origin + "/api/client/auth/discord/start" + expected,
+    );
+    assert.equal(response.headers.getSetCookie().length, 0);
+  }
+  assert.equal(await database.oAuthAttempt.count(), count);
+  const canonical = await request("/auth/discord/start", "GET", undefined, "");
+  assert.equal(canonical.status, 302);
+  assert.equal(new URL(canonical.location!).origin, "https://discord.com");
+  assert.ok(
+    canonical.cookies.some((value) => value.startsWith("nimbo_oauth_browser=")),
+  );
+  assert.equal(await database.oAuthAttempt.count(), count + 1);
+});
+
 test("o adaptador Discord usa PKCE, troca de código no servidor e pagina a lista de servidores", async () => {
   const api = new DiscordApi(
     "https://nimbo.example",
