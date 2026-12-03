@@ -7,12 +7,18 @@ export class ApiError extends Error {
   }
 }
 
+export const portalArea =
+  window.location.pathname.replace(/\/$/u, "") === "/administracao"
+    ? "admin"
+    : "client";
+export const apiBase = `/api/${portalArea}`;
+
 export async function api<T>(
   path: string,
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${apiBase}${path}`, {
     method,
     credentials: "same-origin",
     headers: body === undefined ? {} : { "Content-Type": "application/json" },

@@ -6,6 +6,8 @@ import { createDatabase } from "./database.js";
 import { SettingsRepository } from "./settings.js";
 import { NimboBot } from "./bot.js";
 import { createPortalApp } from "./portal/app.js";
+import { BillingService } from "./billing/service.js";
+import { MercadoPagoGateway } from "./billing/gateway.js";
 
 async function main(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
@@ -22,12 +24,14 @@ async function main(): Promise<void> {
   });
   const repository = new SettingsRepository(database);
   const bot = new NimboBot(repository);
+  const billing = new BillingService(database, new MercadoPagoGateway(origin));
   const app = createPortalApp({
     database,
     repository,
     bot,
     origin,
     development,
+    billing,
   });
   const server = createServer(app);
   app.use("/assets", express.static(resolve("assets")));
@@ -65,9 +69,24 @@ async function main(): Promise<void> {
     );
   });
   let shuttingDown = false;
+  let pollRunning: Promise<void> | undefined;
+  const timer = setInterval(() => {
+    if (!pollRunning)
+      pollRunning = billing
+        .poll()
+        .catch(() =>
+          console.error("[Nimbo] Conciliação de cobranças pendente."),
+        )
+        .finally(() => {
+          pollRunning = undefined;
+        });
+  }, 60000);
+  timer.unref();
   async function shutdown(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
+    clearInterval(timer);
+    await pollRunning;
     await bot.stop();
     await closePreview?.();
     server.closeAllConnections();

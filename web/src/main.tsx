@@ -8,6 +8,57 @@ import type { PortalUser } from "../../src/portal/contracts";
 import "./styles.css";
 
 function App() {
+  if (
+    !["/clientes", "/administracao"].includes(
+      window.location.pathname.replace(/\/$/u, ""),
+    )
+  )
+    return <PortalEntrance />;
+  return <PortalApp />;
+}
+
+function PortalEntrance() {
+  return (
+    <main className="entrance-page">
+      <a className="entrance-brand" href="/">
+        nimbo<span>.</span>
+      </a>
+      <div className="entrance-intro">
+        <img src="/assets/nimbo-avatar.png" alt="Mascote Nimbo" />
+        <span className="eyebrow">CADA COMUNIDADE, UM UNIVERSO</span>
+        <h1>
+          Seu próximo passo
+          <br />
+          <span>começa no Nimbo.</span>
+        </h1>
+        <p>Escolha seu acesso para continuar.</p>
+      </div>
+      <div className="entrance-options">
+        <a href="/clientes" className="entrance-card">
+          <span className="entrance-symbol">01</span>
+          <h2>Sou cliente</h2>
+          <p>Seus servidores, configurações e planos em um só lugar.</p>
+          <strong>
+            Acessar meus servidores <span aria-hidden="true">↗</span>
+          </strong>
+        </a>
+        <a href="/administracao" className="entrance-card admin">
+          <span className="entrance-symbol">02</span>
+          <h2>Administração</h2>
+          <p>
+            Gerencie clientes, configure os planos e acompanhe as cobranças.
+          </p>
+          <strong>
+            Entrar na administração <span aria-hidden="true">↗</span>
+          </strong>
+        </a>
+      </div>
+      <footer>Nimbo · Uma nova conexão para sua comunidade.</footer>
+    </main>
+  );
+}
+
+function PortalApp() {
   const [session, setSession] = useState<{
     setupRequired: boolean;
     user: PortalUser | null;

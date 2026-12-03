@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  CreditCard,
   Check,
   ChevronRight,
   CircleHelp,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
+import { Billing } from "./Billing";
 import { AccountForm, ClientDialog, SettingsForm } from "./forms";
 import type {
   Overview,
@@ -31,8 +33,15 @@ import type {
 } from "../../src/portal/contracts";
 
 type Page =
-  "overview" | "servers" | "commands" | "clients" | "activity" | "account";
+  | "overview"
+  | "servers"
+  | "commands"
+  | "clients"
+  | "activity"
+  | "account"
+  | "billing";
 const pageNames: Record<Page, string> = {
+  billing: "Planos e cobrança",
   overview: "Visão geral",
   servers: "Servidores",
   commands: "Configurações",
@@ -41,6 +50,7 @@ const pageNames: Record<Page, string> = {
   account: "Minha conta",
 };
 const descriptions: Record<Page, string> = {
+  billing: "Planos por servidor, com acesso Free e assinatura Premium.",
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
   servers: "Suas comunidades conectadas ao Nimbo.",
   commands: "Deixe a experiência do Nimbo com a cara do seu servidor.",
@@ -265,6 +275,7 @@ export function Dashboard({
     { page: "overview", icon: LayoutDashboard },
     { page: "servers", icon: Server },
     { page: "commands", icon: Settings2 },
+    { page: "billing", icon: CreditCard },
   ];
   const filteredGuilds =
     data?.guilds.filter((item) =>
@@ -536,9 +547,10 @@ export function Dashboard({
                     />
                     <Stat
                       icon={Radio}
-                      label="Servidores conectados"
+                      label="Servidores Premium"
                       value={count(
-                        data.guilds.filter((item) => item.installed).length,
+                        data.guilds.filter((item) => item.entitlement.premium)
+                          .length,
                       )}
                       color="teal"
                     />
@@ -618,6 +630,22 @@ export function Dashboard({
               )}
               {page === "servers" && (
                 <>
+                  <aside className="info-note">
+                    <Users size={18} />
+                    <p>
+                      Os clientes entram em{" "}
+                      <a
+                        className="text-link"
+                        href="/clientes"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Área do cliente
+                      </a>{" "}
+                      com a conta cadastrada aqui e visualizam apenas os
+                      servidores vinculados.
+                    </p>
+                  </aside>
                   <div className="list-toolbar">
                     <div className="search-field">
                       <Search size={18} />
@@ -637,6 +665,11 @@ export function Dashboard({
                     <div className="guild-grid">
                       {filteredGuilds.map((item) => (
                         <article className="panel guild-card" key={item.id}>
+                          <span
+                            className={`status-tag ${item.entitlement.premium ? "premium-tag" : "neutral"}`}
+                          >
+                            {item.entitlement.planName}
+                          </span>
                           <div className="guild-card-top">
                             <GuildAvatar guild={item} />
                             <span
@@ -720,7 +753,10 @@ export function Dashboard({
                     <SettingsForm
                       key={guild.id}
                       guild={guild}
-                      prefixEnabled={data.bot.prefixCommandsEnabled}
+                      prefixEnabled={
+                        data.bot.prefixCommandsEnabled &&
+                        guild.entitlement.features.includes("CUSTOM_PREFIX")
+                      }
                       onSaved={() => saved("Configurações salvas no servidor.")}
                     />
                     <aside className="info-note">
@@ -860,6 +896,9 @@ export function Dashboard({
                     Meus servidores
                   </a>
                 </section>
+              )}
+              {page === "billing" && (
+                <Billing overview={data} onChanged={refresh} />
               )}
               {page === "activity" && (
                 <section className="panel activity-panel">

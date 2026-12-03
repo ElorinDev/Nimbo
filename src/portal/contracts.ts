@@ -19,6 +19,7 @@ export interface PortalGuild {
     updatedAt: string;
   };
   clients: { id: string; name: string }[];
+  entitlement: GuildEntitlement;
 }
 
 export interface BotStatus {
@@ -46,4 +47,50 @@ export interface Overview {
   guilds: PortalGuild[];
   clients: (PortalUser & { guildIds: string[] })[];
   events: PortalEvent[];
+}
+
+export interface GuildEntitlement {
+  planId: string;
+  planName: string;
+  premium: boolean;
+  paidUntil: string | null;
+  features: string[];
+}
+export interface BillingPlan {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  active: boolean;
+  features: string[];
+  price: { id: string; amountCents: number; everyMonths: number } | null;
+}
+export interface BillingOverview {
+  ready: boolean;
+  missing: string[];
+  features: { code: string; name: string; description: string }[];
+  plans: BillingPlan[];
+  subscriptions: {
+    id: string;
+    guildId: string;
+    planName: string;
+    status: string;
+    amountCents: number;
+    everyMonths: number;
+    payer: string;
+    canCancel: boolean;
+    checkoutUrl: string | null;
+    createdAt: string;
+    lastSyncedAt: string | null;
+  }[];
+  invoices: {
+    id: string;
+    guildId: string;
+    subscriptionId: string;
+    amountCents: number;
+    status: string;
+    dueAt: string;
+    paidUntil: string;
+  }[];
+  entitlements: (GuildEntitlement & { guildId: string })[];
 }

@@ -1,0 +1,51 @@
+import type { PrismaClient } from "../generated/prisma/client.js";
+import { addMonths } from "./period.js";
+
+export async function guildEntitlement(
+  database: PrismaClient,
+  guildId: string,
+  now = new Date(),
+) {
+  const invoices = await database.billingInvoice.findMany({
+    where: {
+      status: "approved",
+      dueAt: { lte: now, gte: new Date(now.getTime() - 366 * 86400000) },
+      subscription: { guildId },
+    },
+    include: {
+      subscription: {
+        include: {
+          price: { include: { plan: { include: { features: true } } } },
+        },
+      },
+    },
+    orderBy: { dueAt: "desc" },
+  });
+  // O período e o valor vêm da versão imutável do preço contratado.
+  // Não são duplicados nas faturas.
+  const paid = invoices
+    .map((invoice) => ({
+      ...invoice,
+      paidUntil: addMonths(
+        invoice.dueAt,
+        invoice.subscription.price.everyMonths,
+      ),
+    }))
+    .filter((invoice) => invoice.paidUntil > now)
+    .sort((a, b) => b.paidUntil.getTime() - a.paidUntil.getTime())[0];
+  const plan =
+    paid?.subscription.price.plan ??
+    (await database.plan.findUnique({
+      where: { code: "FREE" },
+      include: { features: true },
+    }));
+  return {
+    planId: plan?.id ?? "free",
+    planName: plan?.name ?? "Free",
+    premium: Boolean(paid),
+    paidUntil: paid?.paidUntil.toISOString() ?? null,
+    features: plan?.features.map((feature) => feature.featureCode) ?? [
+      "CUSTOM_PREFIX",
+    ],
+  };
+}
