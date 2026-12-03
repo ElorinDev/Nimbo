@@ -22,11 +22,22 @@ export interface PortalBot {
 
 export class NimboBot implements PortalBot {
   private client: Client | undefined;
+  private tasks = new Set<Promise<unknown>>();
+  private stopping = false;
+
+  private track(task: Promise<unknown>) {
+    this.tasks.add(task);
+    void task.then(
+      () => this.tasks.delete(task),
+      () => this.tasks.delete(task),
+    );
+  }
   private prefixEnabled = process.env.ENABLE_PREFIX_COMMANDS !== "false";
 
   constructor(private readonly repository: SettingsRepository) {}
 
   async start(): Promise<void> {
+    this.stopping = false;
     const config = readBotConfig();
     this.prefixEnabled = config.prefixCommandsEnabled;
     const intents = [GatewayIntentBits.Guilds];
@@ -49,20 +60,26 @@ export class NimboBot implements PortalBot {
       ),
     );
     client.on(Events.InteractionCreate, (interaction) => {
-      void handleInteraction(
-        interaction,
-        this.repository,
-        this.prefixEnabled,
-      ).catch((error: unknown) => reportInteractionError(interaction, error));
+      if (this.stopping) return;
+      this.track(
+        handleInteraction(
+          interaction,
+          this.repository,
+          this.prefixEnabled,
+        ).catch((error: unknown) => reportInteractionError(interaction, error)),
+      );
     });
     client.on(Events.MessageCreate, (message) => {
-      void handleMessage(message, this.repository, this.prefixEnabled).catch(
-        (error: unknown) => {
-          console.error(
-            "[Nimbo] Falha no comando por prefixo.",
-            error instanceof Error ? error.message : "Erro desconhecido.",
-          );
-        },
+      if (this.stopping) return;
+      this.track(
+        handleMessage(message, this.repository, this.prefixEnabled).catch(
+          (error: unknown) => {
+            console.error(
+              "[Nimbo] Falha no comando por prefixo.",
+              error instanceof Error ? error.message : "Erro desconhecido.",
+            );
+          },
+        ),
       );
     });
     client.on(Events.Error, (error) =>
@@ -111,6 +128,8 @@ export class NimboBot implements PortalBot {
   }
 
   async stop(): Promise<void> {
+    this.stopping = true;
     await this.client?.destroy();
+    await Promise.allSettled(this.tasks);
   }
 }

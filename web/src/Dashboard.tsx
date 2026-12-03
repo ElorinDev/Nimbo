@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  ArrowDownToLine,
   CreditCard,
   Check,
   ChevronRight,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
+import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { AdminAccess } from "./AdminAccess";
 import { DiscordConnection } from "./DiscordConnection";
 import { Billing } from "./Billing";
@@ -42,8 +44,10 @@ type Page =
   | "activity"
   | "account"
   | "billing"
-  | "team";
+  | "team"
+  | "updates";
 const pageNames: Record<Page, string> = {
+  updates: "Atualizações",
   team: "Equipe administrativa",
   billing: "Planos e cobrança",
   overview: "Visão geral",
@@ -54,6 +58,7 @@ const pageNames: Record<Page, string> = {
   account: "Minha conta",
 };
 const descriptions: Record<Page, string> = {
+  updates: "Gerencie as versões do bot e do portal com segurança.",
   team: "Aprove solicitações e convide pessoas para administrar o Nimbo.",
   billing: "Planos por servidor, com acesso Free e assinatura Premium.",
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
@@ -257,6 +262,10 @@ export function Dashboard({
   }, [toast]);
 
   const admin = user.role === "ADMIN";
+  const updates = useUpdates(admin);
+  useEffect(() => {
+    if (!admin && page === "updates") window.location.hash = "overview";
+  }, [admin, page]);
   const account = data?.user ?? user;
   const guild =
     data?.guilds.find((item) => item.id === selectedGuild) ?? data?.guilds[0];
@@ -338,6 +347,16 @@ export function Dashboard({
           {admin && (
             <>
               <span className="nav-label">ADMINISTRAÇÃO</span>
+              <a href="#updates" className={page === "updates" ? "active" : ""}>
+                <ArrowDownToLine size={19} />
+                Atualizações
+                {updates.status?.available && (
+                  <span
+                    className="update-dot"
+                    aria-label="Nova versão disponível"
+                  />
+                )}
+              </a>
               <a href="#team" className={page === "team" ? "active" : ""}>
                 <ShieldCheck size={19} />
                 Equipe administrativa
@@ -466,12 +485,16 @@ export function Dashboard({
               )}
             </div>
           </div>
-          {error && (
+          {admin && page !== "updates" && (
+            <UpdateNotice status={updates.status} />
+          )}
+          {admin && page === "updates" && <Updates state={updates} />}
+          {error && page !== "updates" && (
             <div className="form-error" role="alert">
               {error}
             </div>
           )}
-          {!data && !error && (
+          {!data && !error && page !== "updates" && (
             <div className="content-loading">
               <span className="spinner" />
               Carregando seu workspace…
