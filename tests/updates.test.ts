@@ -148,6 +148,7 @@ test("consulta de versões usa cache e indisponibilidade não fabrica atualizaç
     requests++;
     return release;
   });
+  Object.defineProperty(service, "installed", { value: "v0.3.0" });
   assert.equal((await service.status()).available, true);
   await Promise.all([service.status(), service.status()]);
   assert.equal(requests, 1);
@@ -267,6 +268,7 @@ test("preparação confere publicação, manifesto e versão do pacote usando a 
 test("a reserva de atualização impede solicitações simultâneas e exige confirmação do supervisor", async () => {
   const home = mkdtempSync(join(root, "reservation-"));
   const service = new UpdateService(home, async () => release);
+  Object.defineProperty(service, "installed", { value: "v0.3.0" });
   Object.defineProperty(service, "managed", { value: true });
   const send = process.send;
   process.send = ((message) => {

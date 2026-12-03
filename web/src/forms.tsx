@@ -241,7 +241,7 @@ export function ClientDialog({
   return (
     <dialog
       ref={dialog}
-      className="modal"
+      className="modal client-dialog"
       onCancel={onClose}
       aria-labelledby="client-dialog-title"
     >
@@ -262,6 +262,44 @@ export function ClientDialog({
         </button>
       </div>
       <form onSubmit={(event) => void submit(event)}>
+        {client && (
+          <section className="client-identification">
+            <span className="eyebrow">IDENTIFICAÇÃO DA CONTA</span>
+            <dl>
+              <div>
+                <dt>ID no Nimbo</dt>
+                <dd>
+                  <code>{client.id}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>Discord</dt>
+                <dd>
+                  {client.discordUsername
+                    ? `@${client.discordUsername}`
+                    : client.discordLinked
+                      ? "Conta vinculada"
+                      : "Sem vínculo"}
+                  <small>{client.discordId ?? "Acesso por email"}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Cliente desde</dt>
+                <dd>
+                  {new Date(client.createdAt).toLocaleDateString("pt-BR")}
+                </dd>
+              </div>
+              <div>
+                <dt>Último acesso</dt>
+                <dd>
+                  {client.lastLoginAt
+                    ? new Date(client.lastLoginAt).toLocaleString("pt-BR")
+                    : "Não registrado"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        )}
         <label>
           Nome
           <input
@@ -286,6 +324,53 @@ export function ClientDialog({
             autoComplete="off"
           />
         </label>
+        <fieldset className="client-contact-fields">
+          <legend>Contato e identificação</legend>
+          <div className="form-grid">
+            <label>
+              Empresa ou organização
+              <input
+                name="company"
+                defaultValue={client?.company ?? ""}
+                maxLength={100}
+                placeholder="Opcional"
+              />
+            </label>
+            <label>
+              Telefone de contato
+              <input
+                name="phone"
+                type="tel"
+                defaultValue={client?.phone ?? ""}
+                maxLength={40}
+                placeholder="DDD e número"
+              />
+            </label>
+          </div>
+          <label>
+            Email para cobranças
+            <input
+              name="billingEmail"
+              type="email"
+              defaultValue={client?.billingEmail ?? ""}
+              maxLength={191}
+              placeholder="financeiro@exemplo.com"
+            />
+          </label>
+          <label>
+            Observações internas
+            <textarea
+              name="notes"
+              defaultValue={client?.notes ?? ""}
+              maxLength={1000}
+              rows={3}
+              placeholder="Informações úteis para o atendimento deste cliente"
+            />
+          </label>
+          <p className="field-help">
+            As observações são visíveis somente para a administração.
+          </p>
+        </fieldset>
         {(!client || client.hasPassword) && (
           <label>
             {client ? "Nova senha" : "Senha de acesso"}
@@ -336,7 +421,18 @@ export function ClientDialog({
                     )
                   }
                 />
-                <span>{guild.name}</span>
+                <span>
+                  {guild.name}
+                  <small className="billing-cell-note">
+                    {guild.entitlement.premium
+                      ? guild.entitlement.planName
+                      : "Free"}{" "}
+                    ·{" "}
+                    {guild.owner?.name
+                      ? `Proprietário: ${guild.owner.name}`
+                      : "Proprietário ainda não identificado"}
+                  </small>
+                </span>
               </label>
             ))
           ) : (

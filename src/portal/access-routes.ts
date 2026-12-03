@@ -187,8 +187,9 @@ export function registerAccessRoutes(
     });
   });
   app.get("/api/admin-access", async (_request, response) => {
-    admin(response);
+    const actor = admin(response);
     response.json({
+      currentUserId: actor.id,
       requests: await database.adminAccessRequest.findMany({
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -202,8 +203,15 @@ export function registerAccessRoutes(
         },
       }),
       admins: await database.user.findMany({
-        where: { role: "ADMIN" },
-        select: { id: true, name: true, email: true, active: true },
+        where: { role: "ADMIN", removedAt: null },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          active: true,
+          createdAt: true,
+        },
       }),
       mailReady: accounts.mailer.ready,
     });
@@ -215,6 +223,13 @@ export function registerAccessRoutes(
   );
   app.post("/api/admin-access/:id/reject", async (request, response) => {
     await accounts.reject(admin(response), String(request.params.id));
+    response.json({ success: true });
+  });
+  app.delete("/api/admin-access/accounts/:id", async (request, response) => {
+    const actor = admin(response);
+    if (request.body?.confirm !== true)
+      throw new HttpError(400, "Confirme a remoção do acesso administrativo.");
+    await accounts.remove(actor.id, String(request.params.id));
     response.json({ success: true });
   });
 }

@@ -18,20 +18,20 @@ import {
   Server,
   Settings2,
   ShieldCheck,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
+import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
+import { ActivityPage, RecentActivity } from "./Activity";
 import { AdminAccess } from "./AdminAccess";
 import { DiscordConnection } from "./DiscordConnection";
 import { Billing } from "./Billing";
 import { AccountForm, ClientDialog, SettingsForm } from "./forms";
 import type {
   Overview,
-  PortalEvent,
   PortalGuild,
   PortalUser,
 } from "../../src/portal/contracts";
@@ -54,7 +54,7 @@ const pageNames: Record<Page, string> = {
   servers: "Servidores",
   commands: "Configurações",
   clients: "Clientes",
-  activity: "Atividade",
+  activity: "Atividades",
   account: "Minha conta",
 };
 const descriptions: Record<Page, string> = {
@@ -64,7 +64,7 @@ const descriptions: Record<Page, string> = {
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
   servers: "Suas comunidades conectadas ao Nimbo.",
   commands: "Deixe a experiência do Nimbo com a cara do seu servidor.",
-  clients: "Gerencie contas e escolha quem pode configurar cada servidor.",
+  clients: "Identificação, contatos e relacionamento dos clientes do Nimbo.",
   activity: "Acompanhe os acessos e as alterações feitas no portal.",
   account: "Seus dados, suas preferências de acesso.",
 };
@@ -73,12 +73,6 @@ const modeNames = {
   PREFIX: "Prefixo",
   BOTH: "Barra e prefixo",
 };
-const date = (value: string) =>
-  new Date(value).toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 const count = (value: number) => value.toLocaleString("pt-BR");
 const initials = (name: string) =>
   name
@@ -138,54 +132,6 @@ function EmptyGuilds({
   );
 }
 
-function EventList({
-  events,
-  full = false,
-}: {
-  events: PortalEvent[];
-  full?: boolean;
-}) {
-  if (!events.length)
-    return (
-      <div className="empty-inline">
-        <Activity size={26} />
-        <p>As próximas alterações aparecerão aqui.</p>
-      </div>
-    );
-  return (
-    <div className={`event-list ${full ? "full" : ""}`}>
-      {events.map((event) => (
-        <div className="event-row" key={event.id}>
-          <span
-            className={`event-symbol ${event.action === "LOGIN" ? "purple" : ""}`}
-          >
-            {event.action === "LOGIN" ? (
-              <UserRound size={17} />
-            ) : (
-              <Check size={17} />
-            )}
-          </span>
-          <div>
-            <p>{event.detail}</p>
-            <span>{event.author}</span>
-          </div>
-          <time
-            dateTime={event.createdAt}
-            title={new Date(event.createdAt).toLocaleString("pt-BR")}
-          >
-            {full
-              ? date(event.createdAt)
-              : new Date(event.createdAt).toLocaleTimeString("pt-BR", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-          </time>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Stat({
   icon: Icon,
   value,
@@ -220,7 +166,6 @@ export function Dashboard({
   const [data, setData] = useState<Overview>();
   const [page, setPage] = useState<Page>(currentPage);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedGuild, setSelectedGuild] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showClient, setShowClient] = useState(false);
@@ -266,6 +211,21 @@ export function Dashboard({
   useEffect(() => {
     if (!admin && page === "updates") window.location.hash = "overview";
   }, [admin, page]);
+  const pageTitle =
+    admin && page === "servers" ? "Servidores clientes" : pageNames[page];
+  const pageDescription =
+    admin && page === "overview"
+      ? "Clientes, proprietários e planos das comunidades atendidas pelo Nimbo."
+      : admin && page === "servers"
+        ? "Acompanhe os planos Free e Premium e os proprietários dos servidores."
+        : descriptions[page];
+  const editClient = (client: Overview["clients"][number]) => {
+    setEditingClient(client);
+    setShowClient(true);
+  };
+  useEffect(() => {
+    if (admin && page === "commands") window.location.hash = "servers";
+  }, [admin, page]);
   const account = data?.user ?? user;
   const guild =
     data?.guilds.find((item) => item.id === selectedGuild) ?? data?.guilds[0];
@@ -295,14 +255,6 @@ export function Dashboard({
     data?.guilds.filter((item) =>
       `${item.name} ${item.id}`.toLowerCase().includes(query.toLowerCase()),
     ) ?? [];
-  const filteredClients =
-    data?.clients.filter(
-      (item) =>
-        `${item.name} ${item.email}`
-          .toLowerCase()
-          .includes(query.toLowerCase()) &&
-        (statusFilter === "all" || item.active === (statusFilter === "active")),
-    ) ?? [];
 
   return (
     <div className="workspace">
@@ -330,24 +282,58 @@ export function Dashboard({
           </div>
         </div>
         <nav aria-label="Navegação principal">
-          {mainNavigation.map((item) => (
-            <a
-              key={item.page}
-              href={`#${item.page}`}
-              className={page === item.page ? "active" : ""}
-              aria-current={page === item.page ? "page" : undefined}
-            >
-              <item.icon size={19} />
-              <span>{pageNames[item.page]}</span>
-              {item.page === "servers" && data && (
-                <span className="nav-count">{data.guilds.length}</span>
-              )}
-            </a>
-          ))}
-          {admin && (
+          {mainNavigation
+            .filter((item) => !admin || item.page !== "commands")
+            .map((item) => (
+              <a
+                key={item.page}
+                href={`#${item.page}`}
+                className={page === item.page ? "active" : ""}
+                aria-current={page === item.page ? "page" : undefined}
+              >
+                <item.icon size={19} />
+                <span>
+                  {admin && item.page === "servers"
+                    ? "Servidores clientes"
+                    : pageNames[item.page]}
+                </span>
+                {item.page === "servers" && data && (
+                  <span className="nav-count">{data.guilds.length}</span>
+                )}
+              </a>
+            ))}
+          {admin ? (
             <>
               <span className="nav-label">ADMINISTRAÇÃO</span>
-              <a href="#updates" className={page === "updates" ? "active" : ""}>
+              <a
+                href="#clients"
+                className={page === "clients" ? "active" : ""}
+                aria-current={page === "clients" ? "page" : undefined}
+              >
+                <Users size={19} />
+                Clientes
+              </a>
+              <a
+                href="#team"
+                className={page === "team" ? "active" : ""}
+                aria-current={page === "team" ? "page" : undefined}
+              >
+                <ShieldCheck size={19} />
+                Equipe
+              </a>
+              <a
+                href="#activity"
+                className={page === "activity" ? "active" : ""}
+                aria-current={page === "activity" ? "page" : undefined}
+              >
+                <Activity size={19} />
+                Atividades
+              </a>
+              <a
+                href="#updates"
+                className={page === "updates" ? "active" : ""}
+                aria-current={page === "updates" ? "page" : undefined}
+              >
                 <ArrowDownToLine size={19} />
                 Atualizações
                 {updates.status?.available && (
@@ -357,24 +343,13 @@ export function Dashboard({
                   />
                 )}
               </a>
-              <a href="#team" className={page === "team" ? "active" : ""}>
-                <ShieldCheck size={19} />
-                Equipe administrativa
-              </a>
-              <a
-                href="#clients"
-                className={page === "clients" ? "active" : ""}
-                aria-current={page === "clients" ? "page" : undefined}
-              >
-                <Users size={19} />
-                Clientes
-              </a>
             </>
+          ) : (
+            <a href="#activity" className={page === "activity" ? "active" : ""}>
+              <Activity size={19} />
+              Atividades
+            </a>
           )}
-          <a href="#activity" className={page === "activity" ? "active" : ""}>
-            <Activity size={19} />
-            Atividade
-          </a>
         </nav>
         <div className="sidebar-bottom">
           <div className="bot-connection">
@@ -414,7 +389,7 @@ export function Dashboard({
             </button>
             <span>Workspace</span>
             <ChevronRight size={14} />
-            <strong>{pageNames[page]}</strong>
+            <strong>{pageTitle}</strong>
           </div>
           <div className="topbar-right">
             <span
@@ -447,19 +422,21 @@ export function Dashboard({
               <span className="eyebrow">
                 {admin ? "PORTAL DE ADMINISTRAÇÃO" : "PORTAL DO CLIENTE"}
               </span>
-              <h1>{pageNames[page]}</h1>
-              <p>{descriptions[page]}</p>
+              <h1>{pageTitle}</h1>
+              <p>{pageDescription}</p>
             </div>
             <div className="page-actions">
-              <button
-                className="button secondary refresh-button"
-                aria-label="Atualizar"
-                onClick={() => void refresh()}
-                disabled={refreshing}
-              >
-                <RefreshCw size={16} className={refreshing ? "spin" : ""} />
-                <span>Atualizar</span>
-              </button>
+              {!["activity", "team", "updates"].includes(page) && (
+                <button
+                  className="button secondary refresh-button"
+                  aria-label="Atualizar"
+                  onClick={() => void refresh()}
+                  disabled={refreshing}
+                >
+                  <RefreshCw size={16} className={refreshing ? "spin" : ""} />
+                  <span>Atualizar</span>
+                </button>
+              )}
               {page === "clients" && admin && (
                 <button
                   className="button primary"
@@ -471,17 +448,6 @@ export function Dashboard({
                   <Plus size={17} />
                   Novo cliente
                 </button>
-              )}
-              {page === "servers" && admin && data?.bot.inviteUrl && (
-                <a
-                  className="button primary"
-                  href={data.bot.inviteUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Plus size={17} />
-                  Adicionar servidor
-                </a>
               )}
             </div>
           </div>
@@ -502,7 +468,10 @@ export function Dashboard({
           )}
           {data && (
             <>
-              {page === "overview" && (
+              {page === "overview" && admin && (
+                <AdminOverview data={data} onEdit={editClient} />
+              )}
+              {page === "overview" && !admin && (
                 <>
                   <section className="welcome-card">
                     <div className="welcome-copy">
@@ -642,7 +611,7 @@ export function Dashboard({
                           Ver tudo
                         </a>
                       </div>
-                      <EventList events={data.events.slice(0, 5)} />
+                      <RecentActivity events={data.events.slice(0, 5)} />
                     </section>
                   </div>
                   <section className="connection-card">
@@ -660,23 +629,18 @@ export function Dashboard({
                   </section>
                 </>
               )}
-              {page === "servers" && (
+              {page === "servers" && admin && (
+                <AdminServers data={data} onEdit={editClient} />
+              )}
+              {page === "servers" && !admin && (
                 <>
                   <DiscordConnection data={data} />
                   <aside className="info-note">
-                    <Users size={18} />
+                    <ShieldCheck size={18} />
                     <p>
-                      Os clientes entram em{" "}
-                      <a
-                        className="text-link"
-                        href="/clientes"
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Área do cliente
-                      </a>{" "}
-                      com a conta cadastrada aqui e visualizam apenas os
-                      servidores vinculados.
+                      Você pode configurar os servidores onde possui permissão
+                      de gerenciamento no Discord. Os planos e configurações são
+                      independentes por servidor.
                     </p>
                   </aside>
                   <div className="list-toolbar">
@@ -757,6 +721,7 @@ export function Dashboard({
                 </>
               )}
               {page === "commands" &&
+                !admin &&
                 (guild ? (
                   <>
                     <div className="server-selector">
@@ -807,118 +772,7 @@ export function Dashboard({
                   </section>
                 ))}
               {page === "clients" && admin && (
-                <>
-                  <div className="list-toolbar">
-                    <div className="search-field">
-                      <Search size={18} />
-                      <input
-                        aria-label="Buscar cliente"
-                        placeholder="Buscar por nome ou email…"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
-                    </div>
-                    <select
-                      aria-label="Filtrar clientes por estado"
-                      value={statusFilter}
-                      onChange={(event) => setStatusFilter(event.target.value)}
-                    >
-                      <option value="all">Todos os clientes</option>
-                      <option value="active">Contas ativas</option>
-                      <option value="inactive">Contas inativas</option>
-                    </select>
-                  </div>
-                  <section className="panel table-panel">
-                    {data.clients.length ? (
-                      <div className="table-scroll">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>Cliente</th>
-                              <th>Servidores</th>
-                              <th>Estado</th>
-                              <th>Cliente desde</th>
-                              <th>
-                                <span className="sr-only">Ações</span>
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {filteredClients.map((client) => (
-                              <tr key={client.id}>
-                                <td>
-                                  <div className="client-cell">
-                                    <span className="avatar">
-                                      {initials(client.name)}
-                                    </span>
-                                    <div>
-                                      <strong>{client.name}</strong>
-                                      <span>{client.email}</span>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td>
-                                  <span className="server-count">
-                                    <Server size={15} />
-                                    {client.guildIds.length}
-                                  </span>
-                                </td>
-                                <td>
-                                  <span
-                                    className={`status-tag ${client.active ? "green" : "neutral"}`}
-                                  >
-                                    <i />
-                                    {client.active ? "Ativo" : "Inativo"}
-                                  </span>
-                                </td>
-                                <td className="muted">
-                                  {date(client.createdAt)}
-                                </td>
-                                <td>
-                                  <button
-                                    className="button small secondary"
-                                    onClick={() => {
-                                      setEditingClient(client);
-                                      setShowClient(true);
-                                    }}
-                                  >
-                                    Editar
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        {!filteredClients.length && (
-                          <div className="empty-inline">
-                            <p>Nenhum cliente encontrado para esta busca.</p>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="empty-state">
-                        <div className="empty-icon">
-                          <Users size={29} />
-                        </div>
-                        <h3>Seu primeiro cliente começa aqui.</h3>
-                        <p>
-                          Cadastre uma conta e escolha os servidores que ela
-                          pode configurar.
-                        </p>
-                        <button
-                          className="button primary"
-                          onClick={() => {
-                            setEditingClient(undefined);
-                            setShowClient(true);
-                          }}
-                        >
-                          <Plus size={17} />
-                          Cadastrar cliente
-                        </button>
-                      </div>
-                    )}
-                  </section>
-                </>
+                <AdminClients data={data} onEdit={editClient} />
               )}
               {page === "clients" && !admin && (
                 <section className="panel empty-state">
@@ -934,21 +788,7 @@ export function Dashboard({
               {page === "billing" && (
                 <Billing overview={data} onChanged={refresh} />
               )}
-              {page === "activity" && (
-                <section className="panel activity-panel">
-                  <div className="section-heading">
-                    <div>
-                      <h2>Histórico do portal</h2>
-                      <p>
-                        Os 50 registros mais recentes disponíveis para sua
-                        conta.
-                      </p>
-                    </div>
-                    <Activity size={21} />
-                  </div>
-                  <EventList events={data.events} full />
-                </section>
-              )}
+              {page === "activity" && <ActivityPage />}
               {page === "account" && (
                 <>
                   <DiscordConnection data={data} account />

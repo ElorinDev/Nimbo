@@ -13,6 +13,8 @@ export interface BotGuild {
   name: string;
   iconUrl: string | null;
   members: number;
+  ownerId?: string;
+  ownerName?: string | null;
 }
 
 export interface PortalBot {
@@ -54,11 +56,27 @@ export class NimboBot implements PortalBot {
       },
     });
     this.client = client;
-    client.once(Events.ClientReady, (ready) =>
+    client.once(Events.ClientReady, (ready) => {
       console.info(
         `[Nimbo] ${ready.user.tag} conectado a ${ready.guilds.cache.size} servidor(es).`,
-      ),
-    );
+      );
+      this.track(
+        (async () => {
+          for (const guild of ready.guilds.cache.values()) {
+            if (this.stopping) break;
+            await ready.users.fetch(guild.ownerId).catch(() => null);
+          }
+        })(),
+      );
+    });
+    client.on(Events.GuildCreate, (guild) => {
+      if (!this.stopping)
+        this.track(client.users.fetch(guild.ownerId).catch(() => null));
+    });
+    client.on(Events.GuildUpdate, (_old, guild) => {
+      if (!this.stopping)
+        this.track(client.users.fetch(guild.ownerId).catch(() => null));
+    });
     client.on(Events.InteractionCreate, (interaction) => {
       if (this.stopping) return;
       this.track(
@@ -124,6 +142,11 @@ export class NimboBot implements PortalBot {
       name: guild.name,
       iconUrl: guild.iconURL({ size: 128 }),
       members: guild.memberCount,
+      ownerId: guild.ownerId,
+      ownerName:
+        this.client?.users.cache.get(guild.ownerId)?.globalName ??
+        this.client?.users.cache.get(guild.ownerId)?.username ??
+        null,
     }));
   }
 
