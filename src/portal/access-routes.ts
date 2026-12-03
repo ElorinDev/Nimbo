@@ -60,17 +60,19 @@ export function registerAccessRoutes(
         403,
         "Use a área do cliente para acessar pelo Discord.",
       );
-    if (request.get("host") !== origin.host)
-      throw new HttpError(
-        400,
-        `Acesse o portal em ${origin.origin} para entrar pelo Discord.`,
-      );
     const intent = text(request.query.intent),
       user = response.locals.user as User | undefined;
     const action =
       intent === "link" ? "LINK" : intent === "install" ? "INSTALL" : "LOGIN";
     const guildId =
       action === "INSTALL" ? text(request.query.guildId) : undefined;
+    if (request.get("host") !== origin.host) {
+      const canonical = new URL("/api/client/auth/discord/start", origin);
+      if (action !== "LOGIN") canonical.searchParams.set("intent", intent);
+      if (guildId) canonical.searchParams.set("guildId", guildId);
+      response.redirect(302, canonical.href);
+      return;
+    }
     if (action !== "LOGIN" && (!user || user.role !== "CLIENT"))
       throw new HttpError(401, "Entre na sua conta para continuar.");
     if (
@@ -152,12 +154,10 @@ export function registerAccessRoutes(
   app.post("/api/auth/access-request", async (request, response) => {
     adminArea(response);
     await accounts.request(request.body ?? {});
-    response
-      .status(202)
-      .json({
-        message:
-          "Solicitação recebida. Um administrador precisa aprovar o acesso e fornecer seu convite.",
-      });
+    response.status(202).json({
+      message:
+        "Solicitação recebida. Um administrador precisa aprovar o acesso e fornecer seu convite.",
+    });
   });
   app.post("/api/auth/invite", async (request, response) => {
     adminArea(response);
@@ -174,12 +174,10 @@ export function registerAccessRoutes(
   app.post("/api/auth/forgot", async (request, response) => {
     adminArea(response);
     await accounts.forgot(text(request.body?.email));
-    response
-      .status(202)
-      .json({
-        message:
-          "Se existir uma conta administrativa ativa com esse email, você receberá um link de recuperação.",
-      });
+    response.status(202).json({
+      message:
+        "Se existir uma conta administrativa ativa com esse email, você receberá um link de recuperação.",
+    });
   });
   app.post("/api/auth/reset", async (request, response) => {
     adminArea(response);
