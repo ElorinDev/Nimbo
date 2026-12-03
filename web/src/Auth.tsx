@@ -46,7 +46,7 @@ export function Auth({
     <main className="auth-layout">
       <section className="auth-brand">
         <a className="wordmark" href="/" aria-label="Nimbo, início">
-          <img src="/assets/nimbo-avatar.png" alt="" />
+          <img src="/assets/nimbo-icon.png" alt="" width={42} height={42} />
           <span>
             nimbo<span className="brand-dot">.</span>
           </span>
