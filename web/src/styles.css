@@ -2573,3 +2573,223 @@ tbody tr:hover {
     scroll-behavior: auto !important;
   }
 }
+.updates-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  border: 1px solid #a9e5f1;
+  border-radius: 14px;
+  background: #edfbff;
+}
+.update-notice strong {
+  color: #12566c;
+  font-size: 15px;
+}
+.update-notice p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #557c91;
+}
+.update-notice .button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.update-symbol {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  background: #ddf5fc;
+  color: #078eb4;
+  border-radius: 15px;
+}
+.update-intro {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 28px;
+}
+.update-intro h2 {
+  margin: 5px 0 8px;
+  font-size: 23px;
+  letter-spacing: -0.035em;
+}
+.update-intro p,
+.update-install > p {
+  color: #708198;
+  font-size: 14px;
+  max-width: 620px;
+}
+.update-intro .button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.update-versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.update-versions article {
+  padding: 26px;
+}
+.update-versions article > span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #8090a6;
+}
+.update-versions strong {
+  display: block;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.update-versions article.available {
+  border-color: #88d7e9;
+  background: linear-gradient(135deg, #fff, #f0fcff);
+}
+.update-versions article.available strong {
+  color: #078eb4;
+}
+.update-versions p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #708198;
+  font-size: 13px;
+}
+.update-release,
+.update-install,
+.update-progress,
+.update-history {
+  padding: 26px;
+}
+.update-release h2,
+.update-install h2,
+.update-progress h2,
+.update-history h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.update-release .section-heading a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #078eb4;
+}
+.release-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  font-size: 14px;
+  color: #5a6d87;
+  margin-top: 22px;
+}
+.update-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 22px 0;
+  font-size: 14px;
+  color: #4e617b;
+}
+.update-consent input {
+  margin: 4px 0 0;
+  accent-color: #079ec4;
+}
+.update-info {
+  background: #edf4fc;
+  border: 1px solid #d4e2f3;
+  color: #42638a;
+  padding: 16px 20px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.update-install .update-info {
+  margin-top: 18px;
+}
+.update-job {
+  padding: 20px 0;
+  border-top: 1px solid #e9edf4;
+}
+.update-job-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.update-job > p {
+  font-size: 14px;
+  color: #536781;
+  margin: 10px 0 6px;
+}
+.update-job > small,
+.update-timeline small,
+.update-caption {
+  color: #8291a6;
+  font-size: 12px;
+}
+.update-job.success .status-tag {
+  background: #e5f6ee;
+  color: #27835b;
+}
+.update-timeline {
+  padding: 0;
+  margin: 20px 0 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.update-timeline li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  color: #526c83;
+}
+.update-timeline svg {
+  margin-top: 3px;
+  color: #079ec4;
+  flex-shrink: 0;
+}
+.update-timeline small {
+  display: block;
+  margin-top: 4px;
+}
+.update-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #0ca4ca;
+  box-shadow: 0 0 0 3px #0ca4ca18;
+}
+@media (max-width: 800px) {
+  .update-intro,
+  .update-notice {
+    flex-wrap: wrap;
+  }
+  .update-intro .button,
+  .update-notice .button {
+    margin-left: 0;
+  }
+  .update-versions {
+    grid-template-columns: 1fr;
+  }
+  .update-release .section-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}

@@ -19,6 +19,8 @@ Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos s
 
 ## Administração e clientes
 
+- **Atualizações** (somente Administração) verifica versões oficiais e instala uma versão aprovada pelo serviço independente. Ao entrar, administradores recebem um aviso com **Ver atualização** quando há uma versão estável mais recente; o menu mantém um indicador. Clientes não consultam esses endpoints.
+
 - **Visão geral** apresenta o estado real do bot, os servidores disponíveis e a atividade recente.
 - **Clientes** permite cadastrar contas, editar seus dados, redefinir a senha, suspender o acesso e escolher seus servidores.
 - **Servidores** apresenta as comunidades conectadas ao bot e as configurações de cada uma.
@@ -27,6 +29,44 @@ Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos s
 - **Minha conta** permite atualizar os dados e alterar a senha com confirmação da senha atual.
 
 As permissões são verificadas pela API em cada operação. A suspensão de uma conta impede seu acesso. Contas antigas criadas pela administração continuam disponíveis e podem vincular o Discord em **Minha conta**. A vinculação exige uma sessão autenticada, preserva o identificador da conta e suas assinaturas e não é feita automaticamente por coincidência de email.
+
+## Atualizar pelo painel administrativo
+
+Instale este mecanismo uma vez, após incorporar o pull request à branch `principal`. Na pasta raiz da instalação:
+
+```powershell
+npm.cmd ci
+npm.cmd run db:deploy
+npm.cmd run build
+npm.cmd start
+```
+
+Abra [Administração → Atualizações](http://localhost:3000/administracao#updates). O modo `dev` permite consultar versões; instalar pelo painel exige o serviço iniciado por `npm.cmd start`. A primeira publicação deste mecanismo é a versão `0.3.0`; o aviso só aparece quando uma versão estável superior à instalada existir de fato.
+
+O workflow `.github/workflows/validate-and-release.yml` verifica testes, tipos e compilação em Windows e Linux nos pull requests. Após o merge em `principal`, publica uma Release quando a versão de `package.json` ainda não estiver publicada. Em cada nova versão, atualize também a versão raiz de `package-lock.json`. A publicação depende de GitHub Actions habilitado e da permissão de escrita de Contents no job de publicação. Não executamos a publicação a partir de forks. Os pacotes só contêm código, assets, dependências declaradas e migrações; não incluem `.env`, banco, `node_modules` ou dados de clientes.
+
+O portal consulta a API oficial de Releases de `ElorinDev/Nimbo`, com cache de cinco minutos. Uma indisponibilidade mostra a falha de verificação, sem anunciar uma versão inventada. Repositórios privados podem usar `NIMBO_GITHUB_TOKEN` no `.env`, com permissão de leitura de Contents restrita a esse repositório. A credencial nunca é enviada ao navegador ou aos redirecionamentos de download. A versão, o manifesto e os digests SHA-256 são conferidos novamente antes de instalar; URLs e comandos não são aceitos do navegador.
+
+**Fluxo da instalação:** o administrador confirma a manutenção; o serviço prepara a nova versão em `work/updates/releases/<id>`, instala as dependências nessa pasta, aguarda o encerramento das requisições, cobranças e comandos em andamento, cria o backup consistente do SQLite e aplica `prisma migrate deploy`. A nova aplicação inicia com as gravações externas bloqueadas. O serviço verifica a versão e o acesso real ao banco antes de ativar o portal, o bot e a conciliação. A conexão ao Discord depende também da disponibilidade do Discord; uma falha externa não provoca restauração de dados.
+
+O `.env` original permanece na raiz da instalação; o serviço transmite a configuração para a aplicação e resolve `DATABASE_URL` para um caminho absoluto. O banco precisa estar dentro dessa instalação nesta versão do atualizador. O código inicial e cada versão instalada permanecem em pastas distintas. Reinícios posteriores selecionam a versão ativa usando `work/updates/current.json`. O supervisor inicial permanece estável e exige protocolo de atualização 1; uma futura mudança desse protocolo requer manutenção manual. Uma instalação compartilhada atualiza o bot para todos os servidores e conserva contas, configurações, planos e assinaturas.
+
+Os backups, estados e as últimas vinte atualizações são consultáveis no painel; os arquivos completos permanecem em `work/updates/jobs/<id>` até uma limpeza feita pelo operador. Esses arquivos e backups contêm dados privados e devem ter acesso restrito e cópia externa protegida. A solicitação também é registrada na tabela normalizada de auditoria já existente. O diário do serviço fica separado do banco para continuar disponível durante migrações e restaurações. Nenhuma tabela nova é criada pelo atualizador.
+
+### Recuperação
+
+Falhas na preparação preservam a versão ativa. Se uma falha ocorrer depois da parada e antes de liberar a nova aplicação, o serviço confirma a parada, restaura o banco quando necessário e retoma o código anterior. O snapshot e os arquivos de banco substituídos ficam preservados para diagnóstico. Depois de iniciar a ativação, o serviço não restaura automaticamente o banco, pois podem existir novas gravações.
+
+Se houver interrupção do supervisor ou falha na recuperação, a trava permanece e impede iniciar uma instância acidentalmente. Pare o supervisor e todas as instâncias do Nimbo antes de executar:
+
+```powershell
+npm.cmd run update:recover -- --confirm-stopped
+npm.cmd start
+```
+
+O comando recusa a recuperação enquanto algum PID registrado do supervisor, aplicação ou comandos da atualização estiver ativo. Antes da ativação, seleciona o código anterior e restaura o snapshot íntegro se houve tentativa de migração; depois da ativação, conserva o banco e a versão instalada. Não apague `active.lock` nem altere `current.json` manualmente. Se o backup estiver ausente ou inválido, preserve a instalação para recuperação manual. Mudanças manuais de banco ou versões fora deste fluxo exigem avaliação de compatibilidade antes de retornar o código.
+
+Referências: [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), [backup SQLite](https://www.sqlite.org/backup.html) e [migrações Prisma em produção](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production).
 
 ## Acesso dos clientes com Discord
 

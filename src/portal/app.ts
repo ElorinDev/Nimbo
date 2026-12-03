@@ -34,6 +34,8 @@ import { AdminAccounts } from "./accounts.js";
 import { registerAccessRoutes } from "./access-routes.js";
 import { SmtpMailer } from "./mail.js";
 import type { PortalMailer } from "./mail.js";
+import { registerUpdateRoutes } from "./updates.js";
+import type { PortalUpdates } from "./updates.js";
 
 export interface PortalOptions {
   database: PrismaClient;
@@ -45,6 +47,8 @@ export interface PortalOptions {
   webhookSecret?: string;
   discord?: DiscordAccess;
   mailer?: PortalMailer;
+  updates?: PortalUpdates;
+  maintenance?: () => boolean;
 }
 
 function userFor(response: Response): User {
@@ -178,6 +182,25 @@ export function createPortalApp(options: PortalOptions) {
     if (area) request.url = request.url.replace(`/api/${area}`, "/api");
     next();
   });
+  app.use("/api", (request, response, next) => {
+    if (
+      options.maintenance?.() &&
+      !(
+        request.method === "GET" &&
+        ["/health", "/session", "/updates"].includes(request.path)
+      )
+    ) {
+      response.setHeader("Cache-Control", "no-store");
+      response
+        .status(503)
+        .json({
+          error:
+            "O Nimbo está em manutenção. O painel reconectará quando a atualização terminar.",
+        });
+      return;
+    }
+    next();
+  });
   registerWebhook(
     app,
     billing,
@@ -243,9 +266,14 @@ export function createPortalApp(options: PortalOptions) {
     }
     next();
   });
-  app.get("/api/health", (_request, response) =>
-    response.json({ status: "ok", application: "Nimbo" }),
-  );
+  app.get("/api/health", async (_request, response) => {
+    await database.$queryRaw`SELECT 1`;
+    response.json({
+      status: "ok",
+      application: "Nimbo",
+      version: process.env.NIMBO_RELEASE_TAG ?? null,
+    });
+  });
   app.get("/api/session", async (_request, response) => {
     const user = response.locals.user as User | undefined;
     response.json({
@@ -713,6 +741,7 @@ export function createPortalApp(options: PortalOptions) {
     response.json({ user: publicUser(updated) });
   });
   registerAccessRoutes(app, discord, accounts);
+  registerUpdateRoutes(app, database, options.updates);
   registerBillingRoutes(app, billing);
   app.use("/api", () => {
     throw new HttpError(404, "Esta operação não foi encontrada.");
