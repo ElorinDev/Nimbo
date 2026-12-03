@@ -28,6 +28,7 @@ import { BillingService } from "../billing/service.js";
 import { MercadoPagoGateway } from "../billing/gateway.js";
 import { registerBillingRoutes, registerWebhook } from "../billing/routes.js";
 import { guildEntitlement } from "../billing/entitlements.js";
+import { prefixValidationMessage } from "../prefix.js";
 import { DiscordAccess, DiscordApi, TokenVault } from "./discord.js";
 import { AdminAccounts } from "./accounts.js";
 import { registerAccessRoutes } from "./access-routes.js";
@@ -481,11 +482,10 @@ export function createPortalApp(options: PortalOptions) {
     const body = bodyFor(request);
     const mode = text(body.mode);
     const prefix = typeof body.prefix === "string" ? body.prefix : "";
-    if (!isCommandMode(mode) || !isValidPrefix(prefix))
-      throw new HttpError(
-        400,
-        "Escolha uma forma de acesso e um prefixo válido com até 12 caracteres.",
-      );
+    if (!isCommandMode(mode))
+      throw new HttpError(400, "Escolha uma forma de acesso válida.");
+    if (!isValidPrefix(prefix))
+      throw new HttpError(400, prefixValidationMessage);
     if (!bot.status().prefixCommandsEnabled && mode !== "SLASH")
       throw new HttpError(
         400,

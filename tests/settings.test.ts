@@ -38,11 +38,11 @@ test("o banco novo recebe as migrações e cada servidor começa com /ajuda", as
 
 test("configurações são persistidas e ficam isoladas por servidor", async () => {
   await repository.setMode("111111111111111111", "BOTH");
-  await repository.setPrefix("111111111111111111", "nimbo!");
+  await repository.setPrefix("111111111111111111", "@");
   const secondConnection = createDatabase(url);
   try {
     const otherRepository = new SettingsRepository(secondConnection);
-    assert.equal((await otherRepository.get("111111111111111111")).prefix, "nimbo!");
+    assert.equal((await otherRepository.get("111111111111111111")).prefix, "@");
     assert.equal((await otherRepository.get("222222222222222222")).prefix, "!");
   } finally {
     await secondConnection.$disconnect();
@@ -72,8 +72,15 @@ test("chaves estrangeiras rejeitam configurações órfãs e aplicam exclusão e
   assert.equal(await database.guildCommandSettings.count({ where: { guildId: "555555555555555555" } }), 0);
 });
 
+test("prefixos de um caractere, incluindo @ e Unicode, podem ser salvos", async () => {
+  for (const prefix of ["!", "?", "@", "$", "é", "🤖"]) {
+    assert.equal(isValidPrefix(prefix), true);
+    assert.equal((await repository.setPrefix("222222222222222222", prefix)).prefix, prefix);
+  }
+});
+
 test("prefixos inválidos são rejeitados antes de alterar o banco", async () => {
-  for (const prefix of ["", "/", "com espaço", "@everyone", "`", "<@123>", "a".repeat(13), "\\", "\u200b", "\u0000"]) {
+  for (const prefix of ["", "/", "com espaço", "@everyone", "`", "<@123>", "ab", "!!", "nimbo!", ".+", "a".repeat(13), "\\", "\u200b", "\u0000"]) {
     assert.equal(isValidPrefix(prefix), false);
     await assert.rejects(repository.setPrefix("111111111111111111", prefix));
   }
@@ -81,10 +88,10 @@ test("prefixos inválidos são rejeitados antes de alterar o banco", async () =>
 });
 
 test("o comando por prefixo é literal, aceita ajuda em maiúsculas e respeita o modo", async () => {
-  const settings = await repository.setPrefix("111111111111111111", ".+");
-  assert.equal(isPrefixHelp(".+AJUDA", settings), true);
-  assert.equal(isPrefixHelp(".+ ajuda", settings), true);
+  const settings = await repository.setPrefix("111111111111111111", "$");
+  assert.equal(isPrefixHelp("$AJUDA", settings), true);
+  assert.equal(isPrefixHelp("$ ajuda", settings), true);
   assert.equal(isPrefixHelp("qualquer ajuda", settings), false);
-  assert.equal(isPrefixHelp(".+ajuda extra", settings), false);
-  assert.equal(isPrefixHelp(".+ajuda", { ...settings, mode: "SLASH" }), false);
+  assert.equal(isPrefixHelp("$ajuda extra", settings), false);
+  assert.equal(isPrefixHelp("$ajuda", { ...settings, mode: "SLASH" }), false);
 });

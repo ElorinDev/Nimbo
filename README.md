@@ -107,7 +107,7 @@ O bot registra um único comando, `/ajuda`. A variável opcional `DISCORD_GUILD_
 
 Depois de entrar no portal, use **Adicionar servidor** para instalar o Nimbo no Discord. Os escopos são `bot` e `applications.commands`, com as permissões Ver canais, Enviar mensagens, Inserir links e Ler histórico de mensagens. Os servidores conectados aparecem no portal, que atualiza os dados a cada 15 segundos e também oferece o botão Atualizar.
 
-Em **Clientes**, crie ou edite uma conta e marque os servidores que ela pode administrar. Em **Configurações**, selecione o servidor, escolha a forma de acesso e salve. O prefixo aceita até 12 caracteres e passa pela mesma validação usada pelo bot. As alterações são persistidas no banco consultado pelo Discord.
+Em **Clientes**, crie ou edite uma conta e marque os servidores que ela pode administrar. Em **Configurações**, selecione o servidor, escolha a forma de acesso e salve. O prefixo aceita exatamente um caractere visível, como `!`, `?` ou `@`, e passa pela mesma validação usada pelo bot. As alterações são persistidas no banco consultado pelo Discord.
 
 No Discord, `/ajuda` também abre os menus do bot. Membros com Gerenciar servidor podem alterar as configurações por esse caminho. No modo Somente prefixo, `/ajuda` informa o prefixo correto e oferece recuperação administrativa.
 
