@@ -28,6 +28,7 @@ model Guild {
   auditEvents       AuditEvent[]
   subscriptions     Subscription[]
   subscriptionLease SubscriptionLease?
+  profile           GuildProfile?
 
   @@map("guilds")
 }
@@ -48,6 +49,8 @@ model User {
   reviewedRequests AdminAccessRequest[]
   passwordReset    PasswordReset?
   billingContact   UserBillingContact?
+  clientProfile    ClientProfile?
+  removedAt        DateTime?            @map("removed_at")
 
   @@map("users")
 }
@@ -225,12 +228,36 @@ model BillingWebhook {
 model DiscordAccount {
   userId       String   @id @map("user_id")
   discordId    String   @unique @map("discord_id")
+  username     String?
   accessToken  String   @map("access_token")
   refreshToken String   @map("refresh_token")
   expiresAt    DateTime @map("expires_at")
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("discord_accounts")
+}
+
+model ClientProfile {
+  userId  String  @id @map("user_id")
+  company String?
+  phone   String?
+  notes   String?
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("client_profiles")
+}
+
+model GuildProfile {
+  guildId        String   @id @map("guild_id")
+  name           String
+  iconUrl        String?  @map("icon_url")
+  members        Int?
+  ownerDiscordId String?  @map("owner_discord_id")
+  observedAt     DateTime @updatedAt @map("observed_at")
+  guild          Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([ownerDiscordId])
+  @@map("guild_profiles")
 }
 
 model OAuthAttempt {

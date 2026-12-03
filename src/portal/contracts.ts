@@ -13,6 +13,13 @@ export interface PortalGuild {
   iconUrl: string | null;
   members: number | null;
   installed: boolean;
+  owner: {
+    discordId: string;
+    name: string | null;
+    clientId: string | null;
+  } | null;
+  observedAt: string | null;
+  createdAt: string;
   settings: {
     mode: "SLASH" | "PREFIX" | "BOTH";
     prefix: string;
@@ -38,6 +45,8 @@ export interface PortalEvent {
   detail: string;
   author: string;
   guildId: string | null;
+  authorId: string | null;
+  guildName: string | null;
   createdAt: string;
 }
 
@@ -54,6 +63,13 @@ export interface Overview {
     guildIds: string[];
     hasPassword: boolean;
     discordLinked: boolean;
+    discordId: string | null;
+    discordUsername: string | null;
+    billingEmail: string | null;
+    company: string | null;
+    phone: string | null;
+    notes: string | null;
+    lastLoginAt: string | null;
   })[];
   events: PortalEvent[];
 }

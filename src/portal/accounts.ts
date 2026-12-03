@@ -253,4 +253,53 @@ export class AdminAccounts {
   async drainMail() {
     await Promise.allSettled([...this.pendingMail]);
   }
+  async remove(actorId: string, targetId: string) {
+    if (actorId === targetId)
+      throw new HttpError(
+        409,
+        "Você não pode remover a própria conta administrativa.",
+      );
+    await this.database.$transaction(
+      async (tx) => {
+        const actor = await tx.user.findFirst({
+          where: { id: actorId, role: "ADMIN", active: true, removedAt: null },
+        });
+        if (!actor)
+          throw new HttpError(
+            403,
+            "Seu acesso administrativo não está mais disponível.",
+          );
+        const target = await tx.user.findFirst({
+          where: { id: targetId, role: "ADMIN", removedAt: null },
+        });
+        if (!target)
+          throw new HttpError(404, "Conta administrativa não encontrada.");
+        if (
+          target.active &&
+          (await tx.user.count({
+            where: { role: "ADMIN", active: true, removedAt: null },
+          })) <= 1
+        )
+          throw new HttpError(
+            409,
+            "É necessário manter pelo menos um administrador ativo.",
+          );
+        await tx.user.update({
+          where: { id: targetId },
+          data: { active: false, removedAt: new Date() },
+        });
+        await tx.webSession.deleteMany({ where: { userId: targetId } });
+        await tx.passwordReset.deleteMany({ where: { userId: targetId } });
+        await tx.passwordCredential.deleteMany({ where: { userId: targetId } });
+        await tx.auditEvent.create({
+          data: {
+            userId: actorId,
+            action: "ADMIN_REMOVED",
+            detail: `Acesso administrativo de ${target.name} (${target.email ?? target.id}) removido. Histórico preservado.`,
+          },
+        });
+      },
+      { isolationLevel: "Serializable" },
+    );
+  }
 }

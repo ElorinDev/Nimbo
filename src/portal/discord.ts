@@ -364,11 +364,13 @@ export class DiscordAccess {
         create: {
           userId: account.id,
           discordId: profile.id,
+          username: profile.username.slice(0, 80),
           accessToken: this.vault.seal(tokens.access_token),
           refreshToken: this.vault.seal(tokens.refresh_token),
           expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
         },
         update: {
+          username: profile.username.slice(0, 80),
           accessToken: this.vault.seal(tokens.access_token),
           refreshToken: this.vault.seal(tokens.refresh_token),
           expiresAt: new Date(Date.now() + tokens.expires_in * 1000),

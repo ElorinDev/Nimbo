@@ -21,11 +21,12 @@ Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos s
 
 - **Atualizações** (somente Administração) verifica versões oficiais e instala uma versão aprovada pelo serviço independente. Ao entrar, administradores recebem um aviso com **Ver atualização** quando há uma versão estável mais recente; o menu mantém um indicador. Clientes não consultam esses endpoints.
 
-- **Visão geral** apresenta o estado real do bot, os servidores disponíveis e a atividade recente.
-- **Clientes** permite cadastrar contas, editar seus dados, redefinir a senha, suspender o acesso e escolher seus servidores.
-- **Servidores** apresenta as comunidades conectadas ao bot e as configurações de cada uma.
-- **Configurações** permite escolher `/ajuda`, um prefixo personalizado ou ambos.
-- **Atividade** apresenta os 50 registros mais recentes disponíveis para a conta.
+- **Visão geral administrativa** acompanha servidores clientes Free/Premium, proprietários do Discord, membros, contas com acesso, clientes ativos e atividade recente. O proprietário é identificado pelo ID real do Discord, separado dos gerentes com acesso ao servidor. Nome e vínculo de cliente são mostrados quando conhecidos; um gerente não é apresentado como proprietário.
+- **Clientes** oferece busca por nome, email, ID, Discord, telefone ou empresa, estado da conta, planos/servidores associados, cadastro e último acesso. O formulário inclui telefone, empresa, email de cobrança e observações internas opcionais, além de identificação e dados de acesso. Observações e contatos administrativos não são expostos à lista de clientes da área do cliente.
+- **Servidores clientes**, na administração, é uma consulta de planos e proprietários com filtro Free/Premium. A configuração de servidores fica na área do cliente e a API recusa alterações de configurações por contas administrativas.
+- **Configurações**, para clientes, permite escolher `/ajuda`, um prefixo personalizado ou ambos, conforme permissões e recursos do plano.
+- **Atividades** oferece histórico paginado, categoria, busca, período, responsável, servidor e data/hora. A visão recente do dashboard continua resumida; o histórico completo possui páginas de 25 eventos e respeita o escopo da conta e as permissões Discord atualizadas.
+- A seção administrativa segue a ordem **Clientes → Equipe → Atividades → Atualizações**. Em **Equipe**, é possível remover o acesso de outro administrador com confirmação. A remoção é lógica, revoga sessões, senha local e recuperações, e preserva o histórico. A própria conta e o último administrador ativo são protegidos, com validação transacional inclusive em solicitações simultâneas.
 - **Minha conta** permite atualizar os dados e alterar a senha com confirmação da senha atual.
 
 As permissões são verificadas pela API em cada operação. A suspensão de uma conta impede seu acesso. Contas antigas criadas pela administração continuam disponíveis e podem vincular o Discord em **Minha conta**. A vinculação exige uma sessão autenticada, preserva o identificador da conta e suas assinaturas e não é feita automaticamente por coincidência de email.

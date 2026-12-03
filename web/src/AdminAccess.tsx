@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -6,10 +6,12 @@ import {
   RefreshCw,
   ShieldCheck,
   X,
+  Trash2,
 } from "lucide-react";
 import { api, errorMessage } from "./api";
 
 type AccessData = {
+  currentUserId: string;
   requests: {
     id: string;
     name: string;
@@ -18,7 +20,13 @@ type AccessData = {
     createdAt: string;
     invite: { expiresAt: string } | null;
   }[];
-  admins: { id: string; name: string; email: string | null; active: boolean }[];
+  admins: {
+    id: string;
+    name: string;
+    email: string | null;
+    active: boolean;
+    createdAt: string;
+  }[];
   mailReady: boolean;
 };
 const statusNames: Record<string, string> = {
@@ -37,6 +45,23 @@ export function AdminAccess() {
       emailSent: boolean;
       expiresAt: string;
     }>();
+  const [removing, setRemoving] = useState<AccessData["admins"][number]>();
+  async function remove() {
+    if (!removing) return;
+    setBusy(removing.id);
+    try {
+      await api(`/admin-access/accounts/${removing.id}`, "DELETE", {
+        confirm: true,
+      });
+      await load();
+      setRemoving(undefined);
+      setNotice(
+        `O acesso de ${removing.name} foi removido. O histórico foi preservado.`,
+      );
+    } finally {
+      setBusy("");
+    }
+  }
   async function load() {
     setData(await api<AccessData>("/admin-access"));
   }
@@ -243,12 +268,19 @@ export function AdminAccess() {
                     <th>Nome</th>
                     <th>Email</th>
                     <th>Acesso</th>
+                    <th>Cadastro</th>
+                    <th>Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.admins.map((admin) => (
                     <tr key={admin.id}>
-                      <td>{admin.name}</td>
+                      <td>
+                        <strong>{admin.name}</strong>
+                        {admin.id === data.currentUserId && (
+                          <small className="billing-cell-note">Sua conta</small>
+                        )}
+                      </td>
                       <td>{admin.email}</td>
                       <td>
                         <span
@@ -257,14 +289,136 @@ export function AdminAccess() {
                           {admin.active ? "Ativo" : "Suspenso"}
                         </span>
                       </td>
+                      <td>
+                        {new Date(admin.createdAt).toLocaleDateString("pt-BR")}
+                      </td>
+                      <td>
+                        <button
+                          className="button small danger-secondary"
+                          disabled={
+                            Boolean(busy) ||
+                            admin.id === data.currentUserId ||
+                            (admin.active &&
+                              data.admins.filter((item) => item.active)
+                                .length <= 1)
+                          }
+                          aria-label={`Remover administrador ${admin.name}`}
+                          title={
+                            admin.id === data.currentUserId
+                              ? "Sua própria conta está protegida"
+                              : "Remover o acesso desta conta"
+                          }
+                          onClick={() => setRemoving(admin)}
+                        >
+                          <Trash2 size={15} />
+                          Remover
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </section>
+          <p className="management-footnote">
+            A remoção encerra as sessões e revoga as credenciais de acesso. A
+            própria conta e o último administrador ativo são protegidos. O
+            histórico de operações permanece disponível.
+          </p>
         </>
       )}
+      {removing && (
+        <RemoveAdminDialog
+          admin={removing}
+          busy={Boolean(busy)}
+          onClose={() => setRemoving(undefined)}
+          onConfirm={remove}
+        />
+      )}
     </div>
+  );
+}
+
+function RemoveAdminDialog({
+  admin,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  admin: AccessData["admins"][number];
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [confirmed, setConfirmed] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    ref.current?.showModal();
+    return () => ref.current?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="modal"
+      aria-labelledby="remove-admin-title"
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+        else onClose();
+      }}
+    >
+      <div className="modal-heading">
+        <h2 id="remove-admin-title">Remover administrador?</h2>
+        <button
+          className="icon-button"
+          aria-label="Cancelar remoção"
+          disabled={busy}
+          onClick={onClose}
+        >
+          <X size={20} />
+        </button>
+      </div>
+      <p>
+        <strong>{admin.name}</strong> ({admin.email ?? "sem email"}) perderá o
+        acesso à administração. As sessões e credenciais serão revogadas e o
+        histórico será preservado.
+      </p>
+      <label className="checkbox-label remove-confirm">
+        <input
+          type="checkbox"
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+          disabled={busy}
+        />
+        Confirmo a remoção do acesso desta conta.
+      </label>
+      {error && (
+        <div className="form-error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="modal-footer">
+        <button className="button secondary" onClick={onClose} disabled={busy}>
+          Cancelar
+        </button>
+        <button
+          className="button danger-primary"
+          disabled={!confirmed || busy}
+          onClick={() => {
+            setError("");
+            void onConfirm().catch((failure) =>
+              setError(errorMessage(failure)),
+            );
+          }}
+        >
+          {busy ? (
+            <LoaderCircle size={16} className="spin" />
+          ) : (
+            <Trash2 size={16} />
+          )}
+          Remover acesso
+        </button>
+      </div>
+    </dialog>
   );
 }

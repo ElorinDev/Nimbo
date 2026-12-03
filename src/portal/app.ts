@@ -36,6 +36,7 @@ import { SmtpMailer } from "./mail.js";
 import type { PortalMailer } from "./mail.js";
 import { registerUpdateRoutes } from "./updates.js";
 import type { PortalUpdates } from "./updates.js";
+import { registerActivityRoutes } from "./activity.js";
 
 export interface PortalOptions {
   database: PrismaClient;
@@ -80,6 +81,43 @@ function routeId(request: Request): string {
   if (typeof id !== "string" || id.length > 191)
     throw new HttpError(400, "Identificador inválido.");
   return id;
+}
+
+function clientProfile(body: Record<string, unknown>) {
+  const values: {
+    company?: string | null;
+    phone?: string | null;
+    notes?: string | null;
+  } = {};
+  for (const [key, limit] of [
+    ["company", 100],
+    ["phone", 40],
+    ["notes", 1000],
+  ] as const) {
+    if (!Object.hasOwn(body, key)) continue;
+    if (body[key] !== null && typeof body[key] !== "string")
+      throw new HttpError(400, "Informe os dados de contato como texto.");
+    const value = text(body[key]);
+    if (value.length > limit)
+      throw new HttpError(
+        400,
+        `O campo ${key === "company" ? "empresa" : key === "phone" ? "telefone" : "observações"} aceita até ${limit} caracteres.`,
+      );
+    values[key] = value || null;
+  }
+  return values;
+}
+function contactEmail(body: Record<string, unknown>): string | null {
+  if (
+    Object.hasOwn(body, "billingEmail") &&
+    body.billingEmail !== null &&
+    typeof body.billingEmail !== "string"
+  )
+    throw new HttpError(400, "Informe um email de cobrança válido.");
+  const value = text(body.billingEmail);
+  return value
+    ? validateIdentity({ name: "Contato", email: value }).email
+    : null;
 }
 
 export function createPortalApp(options: PortalOptions) {
@@ -191,12 +229,10 @@ export function createPortalApp(options: PortalOptions) {
       )
     ) {
       response.setHeader("Cache-Control", "no-store");
-      response
-        .status(503)
-        .json({
-          error:
-            "O Nimbo está em manutenção. O painel reconectará quando a atualização terminar.",
-        });
+      response.status(503).json({
+        error:
+          "O Nimbo está em manutenção. O painel reconectará quando a atualização terminar.",
+      });
       return;
     }
     next();
@@ -386,13 +422,31 @@ export function createPortalApp(options: PortalOptions) {
 
   async function visibleGuilds(user: User): Promise<PortalGuild[]> {
     const live = bot.guilds();
-    const known = new Set(
-      (await database.guild.findMany({ select: { id: true } })).map(
-        (guild) => guild.id,
-      ),
-    );
+    const snapshots = await database.guild.findMany({
+      select: { id: true, profile: true },
+    });
+    const known = new Map(snapshots.map((guild) => [guild.id, guild.profile]));
     for (const guild of live) {
       if (!known.has(guild.id)) await repository.get(guild.id);
+      const profile = {
+        name: guild.name,
+        iconUrl: guild.iconUrl,
+        members: guild.members,
+        ownerDiscordId:
+          guild.ownerId ?? known.get(guild.id)?.ownerDiscordId ?? null,
+      };
+      const previous = known.get(guild.id);
+      if (
+        !previous ||
+        Object.entries(profile).some(
+          ([key, value]) => previous[key as keyof typeof previous] !== value,
+        )
+      )
+        await database.guildProfile.upsert({
+          where: { guildId: guild.id },
+          create: { guildId: guild.id, ...profile },
+          update: profile,
+        });
     }
     const rows = await database.guild.findMany({
       where:
@@ -401,6 +455,7 @@ export function createPortalApp(options: PortalOptions) {
           : { assignments: { some: { userId: user.id } } },
       include: {
         commandSettings: true,
+        profile: true,
         assignments: {
           include: { user: { select: { id: true, name: true } } },
         },
@@ -408,16 +463,45 @@ export function createPortalApp(options: PortalOptions) {
       orderBy: { createdAt: "asc" },
     });
     const liveById = new Map(live.map((guild) => [guild.id, guild]));
+    const owners = await database.discordAccount.findMany({
+      where: {
+        discordId: {
+          in: rows.flatMap((row) =>
+            row.profile?.ownerDiscordId ? [row.profile.ownerDiscordId] : [],
+          ),
+        },
+      },
+      select: {
+        discordId: true,
+        username: true,
+        user: { select: { id: true, name: true, role: true } },
+      },
+    });
+    const ownerById = new Map(owners.map((owner) => [owner.discordId, owner]));
     return Promise.all(
       rows.map(async (row) => {
         const current = liveById.get(row.id);
         const settings = row.commandSettings ?? (await repository.get(row.id));
+        const ownerId = current?.ownerId ?? row.profile?.ownerDiscordId ?? null;
+        const linkedOwner = ownerId ? ownerById.get(ownerId) : null;
         return {
           id: row.id,
-          name: current?.name ?? `Servidor ${row.id}`,
-          iconUrl: current?.iconUrl ?? null,
-          members: current?.members ?? null,
+          name: current?.name ?? row.profile?.name ?? `Servidor ${row.id}`,
+          iconUrl: current?.iconUrl ?? row.profile?.iconUrl ?? null,
+          members: current?.members ?? row.profile?.members ?? null,
           installed: Boolean(current),
+          owner: ownerId
+            ? {
+                discordId: ownerId,
+                name: linkedOwner?.user.name ?? current?.ownerName ?? null,
+                clientId:
+                  linkedOwner?.user.role === "CLIENT"
+                    ? linkedOwner.user.id
+                    : null,
+              }
+            : null,
+          observedAt: row.profile?.observedAt.toISOString() ?? null,
+          createdAt: row.createdAt.toISOString(),
           entitlement: await guildEntitlement(database, row.id),
           settings: {
             mode: settings.mode,
@@ -443,7 +527,17 @@ export function createPortalApp(options: PortalOptions) {
             include: {
               assignments: true,
               credential: { select: { userId: true } },
-              discordAccount: { select: { userId: true } },
+              discordAccount: {
+                select: { userId: true, discordId: true, username: true },
+              },
+              billingContact: true,
+              clientProfile: true,
+              auditEvents: {
+                where: { action: { in: ["LOGIN", "DISCORD_LOGIN"] } },
+                orderBy: { createdAt: "desc" },
+                take: 1,
+                select: { createdAt: true },
+              },
             },
             orderBy: { createdAt: "desc" },
           })
@@ -488,6 +582,13 @@ export function createPortalApp(options: PortalOptions) {
         ...publicUser(client),
         hasPassword: Boolean(client.credential),
         discordLinked: Boolean(client.discordAccount),
+        discordId: client.discordAccount?.discordId ?? null,
+        discordUsername: client.discordAccount?.username ?? null,
+        billingEmail: client.billingContact?.email ?? client.email,
+        company: client.clientProfile?.company ?? null,
+        phone: client.clientProfile?.phone ?? null,
+        notes: client.clientProfile?.notes ?? null,
+        lastLoginAt: client.auditEvents[0]?.createdAt.toISOString() ?? null,
         guildIds: client.assignments.map((assignment) => assignment.guildId),
       })),
       events: events.map((event) => ({
@@ -496,6 +597,9 @@ export function createPortalApp(options: PortalOptions) {
         detail: event.detail,
         author: event.user?.name ?? "Sistema",
         guildId: event.guildId,
+        authorId: event.userId,
+        guildName:
+          guilds.find((guild) => guild.id === event.guildId)?.name ?? null,
         createdAt: event.createdAt.toISOString(),
       })),
     };
@@ -503,6 +607,11 @@ export function createPortalApp(options: PortalOptions) {
   });
   app.patch("/api/guilds/:id/settings", async (request, response) => {
     const user = userFor(response);
+    if (user.role !== "CLIENT")
+      throw new HttpError(
+        403,
+        "As configurações de servidores são gerenciadas pelos clientes na área do cliente.",
+      );
     const guildId = routeId(request);
     if (!(await database.guild.findUnique({ where: { id: guildId } })))
       throw new HttpError(404, "Servidor não encontrado.");
@@ -574,11 +683,19 @@ export function createPortalApp(options: PortalOptions) {
     const identity = validateIdentity(body);
     const passwordHash = await hashPassword(validatePassword(body.password));
     const guildIds = await selectedGuildIds(body);
+    const profile = clientProfile(body);
+    const billingEmail = contactEmail(body);
     const user = await database.$transaction(async (transaction) => {
       const created = await transaction.user.create({
         data: {
           ...identity,
           role: "CLIENT",
+          ...(Object.keys(profile).length
+            ? { clientProfile: { create: profile } }
+            : {}),
+          ...(billingEmail
+            ? { billingContact: { create: { email: billingEmail } } }
+            : {}),
           credential: { create: { passwordHash } },
           assignments: {
             create: guildIds.map((id) => ({
@@ -624,6 +741,8 @@ export function createPortalApp(options: PortalOptions) {
     if (typeof body.active !== "boolean")
       throw new HttpError(400, "Escolha o estado da conta.");
     const active = body.active;
+    const profile = clientProfile(body);
+    const billingEmail = contactEmail(body);
     const guildIds = target.discordAccount ? [] : await selectedGuildIds(body);
     const passwordHash = body.password
       ? await hashPassword(validatePassword(body.password))
@@ -633,6 +752,22 @@ export function createPortalApp(options: PortalOptions) {
         where: { id },
         data: { ...identity, active },
       });
+      if (Object.keys(profile).length)
+        await transaction.clientProfile.upsert({
+          where: { userId: id },
+          create: { userId: id, ...profile },
+          update: profile,
+        });
+      if (billingEmail)
+        await transaction.userBillingContact.upsert({
+          where: { userId: id },
+          create: { userId: id, email: billingEmail },
+          update: { email: billingEmail },
+        });
+      else if (Object.hasOwn(body, "billingEmail"))
+        await transaction.userBillingContact.deleteMany({
+          where: { userId: id },
+        });
       if (passwordHash)
         await transaction.passwordCredential.upsert({
           where: { userId: id },
@@ -741,6 +876,7 @@ export function createPortalApp(options: PortalOptions) {
     response.json({ user: publicUser(updated) });
   });
   registerAccessRoutes(app, discord, accounts);
+  registerActivityRoutes(app, database, (user) => discord.synchronize(user));
   registerUpdateRoutes(app, database, options.updates);
   registerBillingRoutes(app, billing);
   app.use("/api", () => {
