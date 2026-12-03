@@ -19,9 +19,11 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "commands:register": "tsx src/register-commands.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "account:recover": "tsx src/recover-account.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "discord.js": "14.28.1",
@@ -30,20 +32,21 @@
     "express-rate-limit": "8.7.5",
     "helmet": "8.3.0",
     "lucide-react": "1.86.0",
-    "@fontsource-variable/inter": "5.3.0",
+    "nodemailer": "10.6.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
     "@types/express": "5.0.6",
+    "@types/node": "26.6.11",
+    "@types/nodemailer": "8.0.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "vite": "8.4.1",
     "prisma": "7.10.1",
     "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
   },
   "overrides": {
     "effect": "3.22.1"

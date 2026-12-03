@@ -15,7 +15,7 @@ npm.cmd run dev
 
 Abra [http://localhost:3000](http://localhost:3000). O comando prepara o cliente Prisma, aplica as migrações e inicia o portal e a conexão do bot. No PowerShell, os exemplos usam o lançador `npm.cmd` incluído no Node.js.
 
-Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos são independentes em [Administração](http://localhost:3000/administracao) e [Área do cliente](http://localhost:3000/clientes), com cookies separados e validação do papel pela API. No primeiro acesso à Administração, crie seu nome, email e senha. A criação inicial é permitida a partir do computador que executa o Nimbo. O login utiliza contas locais com email e senha.
+Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos são independentes em [Administração](http://localhost:3000/administracao) e [Área do cliente](http://localhost:3000/clientes), com cookies separados e validação do papel pela API. No primeiro acesso à Administração, crie seu nome, email e senha. A criação inicial é permitida a partir do computador que executa o Nimbo. Clientes entram pelo Discord. O acesso por email continua disponível para contas antigas.
 
 ## Administração e clientes
 
@@ -26,7 +26,46 @@ Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos s
 - **Atividade** apresenta os 50 registros mais recentes disponíveis para a conta.
 - **Minha conta** permite atualizar os dados e alterar a senha com confirmação da senha atual.
 
-Um cliente recebe a conta criada pela administração e acessa os servidores atribuídos a ela. As permissões são verificadas pela API em cada operação. A suspensão da conta e a redefinição da senha revogam suas sessões.
+As permissões são verificadas pela API em cada operação. A suspensão de uma conta impede seu acesso. Contas antigas criadas pela administração continuam disponíveis e podem vincular o Discord em **Minha conta**. A vinculação exige uma sessão autenticada, preserva o identificador da conta e suas assinaturas e não é feita automaticamente por coincidência de email.
+
+## Acesso dos clientes com Discord
+
+O cliente autoriza sua identidade, email e consulta dos servidores. O Nimbo cria uma conta com papel **CLIENT**, sem senha local, e apresenta as comunidades onde a pessoa é proprietária ou tem **Gerenciar servidor** ou **Administrador**. O painel oferece **Adicionar Nimbo** nos servidores ainda sem o bot. Depois da autorização da instalação e da confirmação pelo bot, o vínculo aparece automaticamente com o plano Free. Nenhum papel de um servidor concede administração global do Nimbo.
+
+Para configurar o login, siga a [documentação OAuth2 do Discord](https://docs.discord.com/developers/topics/oauth2).
+
+1. Use a aplicação já configurada em `DISCORD_APPLICATION_ID`. Defina o segredo privado em `DISCORD_CLIENT_SECRET` no `.env` do servidor.
+2. Em OAuth2 → Redirects do Discord Developer Portal, cadastre exatamente `http://localhost:3000/api/client/auth/discord/callback` para desenvolvimento. Na hospedagem, use `https://seu-dominio/api/client/auth/discord/callback`.
+3. Defina `PUBLIC_ORIGIN` com a mesma origem e acesse o portal por esse endereço. A autorização usa o callback canônico, sem aceitar URLs de retorno fornecidas pelo navegador.
+4. Defina `DISCORD_TOKEN_ENCRYPTION_KEY` com 32 bytes aleatórios em hexadecimal. Gere a chave uma única vez, mantenha-a estável e faça backup seguro junto da configuração. A configuração local desta tarefa já recebeu uma chave, sem publicação no Git.
+5. Reinicie o servidor e homologue o login, a instalação e a remoção de permissões em um servidor de teste.
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+O fluxo utiliza código de autorização com PKCE S256, estado de uso único com validade de 10 minutos e vínculo com cookie HttpOnly do navegador. Tokens de acesso e renovação são criptografados com AES-256-GCM no servidor. As consultas percorrem a paginação dos servidores e verificam permissões novamente nas operações de configuração. Uma autorização revogada falha sem conceder acesso pelos vínculos antigos.
+
+O email de acesso pode ficar vazio quando o Discord não fornece email verificado ou quando ele já pertence a uma conta administrativa. O **Email para cobranças**, editável em Minha conta, é um contato separado e pode coincidir com outro email do portal. Ele é necessário para contratar Premium. O contratante mantém a consulta e o cancelamento de suas próprias cobranças ao perder permissão sobre um servidor. Em Planos e cobrança, selecione **Todas as minhas cobranças** para encontrar esse histórico.
+
+## Cadastro e recuperação de administradores
+
+O formulário administrativo oferece **Entrar**, **Cadastre-se** e **Esqueci minha senha**. Cadastre-se registra uma solicitação com nome e email. Um administrador autenticado a aprova em **Equipe administrativa**, gerando um convite de uso único válido por 48 horas. O convite permite criar a conta ADMIN com o email aprovado. Recusar ou gerar outro convite invalida o anterior. Não existe cadastro administrativo público com liberação imediata.
+
+Sem SMTP, o convite pode ser copiado e entregue pelo responsável. Com SMTP configurado, também é enviado por email. Os testes de envio usam um serviço simulado e não enviam mensagens reais.
+
+Para recuperação por email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`. Portas 587 e 465 são suportadas conforme o provedor. O transporte exige TLS para hosts externos. Há uma integração SMTP com Nodemailer, sem dependência de um fornecedor específico. Reinicie após configurar.
+
+O link de recuperação vale por 30 minutos, é de uso único e fica armazenado apenas como hash. Solicitações repetidas no mesmo minuto não reenviam emails. A resposta pública não confirma se um email existe. Redefinir a senha encerra as sessões anteriores e exige um novo login. Alterar dados da conta também invalida recuperações pendentes.
+
+Enquanto não houver SMTP, o operador com acesso ao terminal do servidor pode gerar um link privado para uma conta administrativa ativa.
+
+```powershell
+cd E:\Projetos\ElorinDev\Nimbo
+npm.cmd run account:recover -- --email administrador@exemplo.com
+```
+
+Abra o link impresso no navegador e defina a nova senha. O comando não altera a senha imediatamente. Trate o link como uma credencial temporária e não o publique em logs compartilhados. O portal informa quando a recuperação por email ainda não está disponível.
 
 ## Planos e cobrança por servidor
 
@@ -93,23 +132,29 @@ Para uso em outro endereço, ajuste `HOST`, `PORT` e `PUBLIC_ORIGIN`. Em uma ins
 
 O modelo segue 1FN, 2FN e 3FN, com chaves primárias, estrangeiras e uma tabela de relacionamento para os vínculos de clientes.
 
-| Tabela                   | Responsabilidade                                                    |
-| ------------------------ | ------------------------------------------------------------------- |
-| `guilds`                 | Identidade dos servidores Discord.                                  |
-| `guild_command_settings` | Forma de acesso e prefixo de cada servidor.                         |
-| `users`                  | Identidade, papel e estado das contas do portal.                    |
-| `password_credentials`   | Credencial de senha relacionada à conta.                            |
-| `web_sessions`           | Sessões e seus prazos de validade.                                  |
-| `guild_assignments`      | Relação entre clientes e servidores.                                |
-| `audit_events`           | Histórico de operações do portal.                                   |
-| `features`               | Catálogo de recursos implementados.                                 |
-| `plans`                  | Identidade e disponibilidade dos planos.                            |
-| `plan_features`          | Recursos incluídos em cada plano.                                   |
-| `plan_prices`            | Versões imutáveis de valor e periodicidade.                         |
-| `subscriptions`          | Contratos por servidor, responsável e versão do preço.              |
-| `subscription_leases`    | Reserva de uma assinatura em andamento por servidor.                |
-| `billing_invoices`       | Faturas, pagamentos e períodos de acesso confirmados pelo provedor. |
-| `billing_webhooks`       | Recibos de notificações processadas, para idempotência.             |
+| Tabela                   | Responsabilidade                                                                |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `guilds`                 | Identidade dos servidores Discord.                                              |
+| `guild_command_settings` | Forma de acesso e prefixo de cada servidor.                                     |
+| `users`                  | Identidade, papel e estado das contas do portal.                                |
+| `password_credentials`   | Credencial de senha relacionada à conta.                                        |
+| `web_sessions`           | Sessões e seus prazos de validade.                                              |
+| `guild_assignments`      | Relação entre clientes e servidores.                                            |
+| `audit_events`           | Histórico de operações do portal.                                               |
+| `discord_accounts`       | Identidade Discord e tokens criptografados de cada cliente.                     |
+| `oauth_attempts`         | Autorizações temporárias vinculadas ao navegador e, quando aplicável, à sessão. |
+| `admin_access_requests`  | Solicitações e decisões sobre acesso administrativo.                            |
+| `admin_invites`          | Hash e validade do convite aprovado, sem duplicar nome e email.                 |
+| `password_resets`        | Hash e validade de recuperações administrativas.                                |
+| `user_billing_contacts`  | Email de cobrança, separado da credencial de acesso.                            |
+| `features`               | Catálogo de recursos implementados.                                             |
+| `plans`                  | Identidade e disponibilidade dos planos.                                        |
+| `plan_features`          | Recursos incluídos em cada plano.                                               |
+| `plan_prices`            | Versões imutáveis de valor e periodicidade.                                     |
+| `subscriptions`          | Contratos por servidor, responsável e versão do preço.                          |
+| `subscription_leases`    | Reserva de uma assinatura em andamento por servidor.                            |
+| `billing_invoices`       | Faturas, pagamentos e períodos de acesso confirmados pelo provedor.             |
+| `billing_webhooks`       | Recibos de notificações processadas, para idempotência.                         |
 
 Os IDs do Discord são armazenados como texto. O banco local fica em `data/nimbo.db`. Para evoluir o modelo, altere `prisma/schema.prisma` e gere uma migração.
 

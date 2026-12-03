@@ -101,9 +101,13 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
   app.get("/api/billing", async (_request, response) => {
     const user = account(response);
     const admin = user.role === "ADMIN";
+    await billing.refreshAccess?.(user);
     const guildWhere = admin
       ? {}
       : { assignments: { some: { userId: user.id } } };
+    const subscriptionWhere = admin
+      ? {}
+      : { OR: [{ guild: guildWhere }, { userId: user.id }] };
     const plans = await database.plan.findMany({
       where: admin ? {} : { active: true },
       include: {
@@ -113,13 +117,13 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
       orderBy: { createdAt: "asc" },
     });
     const subscriptions = await database.subscription.findMany({
-      where: { guild: guildWhere },
+      where: subscriptionWhere,
       include: { price: { include: { plan: true } }, user: true },
       orderBy: { createdAt: "desc" },
       take: 200,
     });
     const invoices = await database.billingInvoice.findMany({
-      where: { subscription: { guild: guildWhere } },
+      where: { subscription: subscriptionWhere },
       include: {
         subscription: {
           select: {
@@ -341,7 +345,8 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
       where: { id: String(request.params.id) },
     });
     if (!subscription) throw new HttpError(404, "Assinatura não encontrada.");
-    await billing.authorize(user, subscription.guildId);
+    if (subscription.userId !== user.id)
+      await billing.authorize(user, subscription.guildId);
     await billing.sync(subscription.id);
     response.json({ success: true });
   });

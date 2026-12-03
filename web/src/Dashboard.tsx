@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
+import { AdminAccess } from "./AdminAccess";
+import { DiscordConnection } from "./DiscordConnection";
 import { Billing } from "./Billing";
 import { AccountForm, ClientDialog, SettingsForm } from "./forms";
 import type {
@@ -39,8 +41,10 @@ type Page =
   | "clients"
   | "activity"
   | "account"
-  | "billing";
+  | "billing"
+  | "team";
 const pageNames: Record<Page, string> = {
+  team: "Equipe administrativa",
   billing: "Planos e cobrança",
   overview: "Visão geral",
   servers: "Servidores",
@@ -50,6 +54,7 @@ const pageNames: Record<Page, string> = {
   account: "Minha conta",
 };
 const descriptions: Record<Page, string> = {
+  team: "Aprove solicitações e convide pessoas para administrar o Nimbo.",
   billing: "Planos por servidor, com acesso Free e assinatura Premium.",
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
   servers: "Suas comunidades conectadas ao Nimbo.",
@@ -112,7 +117,7 @@ function EmptyGuilds({
       <p>
         {admin
           ? "Adicione o bot à sua comunidade no Discord para começar a configurar tudo por aqui."
-          : "A administração pode vincular seus servidores à sua conta. Assim que isso acontecer, você poderá configurá-los aqui."}
+          : "Conecte seu Discord e adicione o Nimbo a uma comunidade que você pode gerenciar. Após confirmar a instalação, o servidor aparecerá aqui com o plano Free."}
       </p>
       {admin && invite && (
         <a
@@ -333,6 +338,10 @@ export function Dashboard({
           {admin && (
             <>
               <span className="nav-label">ADMINISTRAÇÃO</span>
+              <a href="#team" className={page === "team" ? "active" : ""}>
+                <ShieldCheck size={19} />
+                Equipe administrativa
+              </a>
               <a
                 href="#clients"
                 className={page === "clients" ? "active" : ""}
@@ -630,6 +639,7 @@ export function Dashboard({
               )}
               {page === "servers" && (
                 <>
+                  <DiscordConnection data={data} />
                   <aside className="info-note">
                     <Users size={18} />
                     <p>
@@ -897,6 +907,7 @@ export function Dashboard({
                   </a>
                 </section>
               )}
+              {page === "team" && admin && <AdminAccess />}
               {page === "billing" && (
                 <Billing overview={data} onChanged={refresh} />
               )}
@@ -916,10 +927,16 @@ export function Dashboard({
                 </section>
               )}
               {page === "account" && (
-                <AccountForm
-                  user={account}
-                  onSaved={() => saved("Dados da conta atualizados.")}
-                />
+                <>
+                  <DiscordConnection data={data} account />
+                  <AccountForm
+                    user={account}
+                    hasPassword={data.hasPassword}
+                    discordLinked={data.discordLinked}
+                    billingEmail={data.billingEmail}
+                    onSaved={() => saved("Dados da conta atualizados.")}
+                  />
+                </>
               )}
             </>
           )}

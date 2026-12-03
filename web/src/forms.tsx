@@ -264,30 +264,33 @@ export function ClientDialog({
           Email de acesso
           <input
             name="email"
-            defaultValue={client?.email}
+            defaultValue={client?.email ?? ""}
             type="email"
             placeholder="cliente@exemplo.com"
-            required
+            required={!client?.discordLinked}
+            readOnly={client?.discordLinked}
             maxLength={191}
             autoComplete="off"
           />
         </label>
-        <label>
-          {client ? "Nova senha" : "Senha de acesso"}
-          <input
-            name="password"
-            type="password"
-            minLength={10}
-            maxLength={128}
-            required={!client}
-            autoComplete="new-password"
-            placeholder={
-              client
-                ? "Preencha para redefinir a senha"
-                : "Pelo menos 10 caracteres"
-            }
-          />
-        </label>
+        {(!client || client.hasPassword) && (
+          <label>
+            {client ? "Nova senha" : "Senha de acesso"}
+            <input
+              name="password"
+              type="password"
+              minLength={10}
+              maxLength={128}
+              required={!client}
+              autoComplete="new-password"
+              placeholder={
+                client
+                  ? "Preencha para redefinir a senha"
+                  : "Pelo menos 10 caracteres"
+              }
+            />
+          </label>
+        )}
         {client && (
           <label className="checkbox-label">
             <input
@@ -298,8 +301,14 @@ export function ClientDialog({
             Conta ativa
           </label>
         )}
-        <fieldset className="guild-checks">
+        <fieldset className="guild-checks" disabled={client?.discordLinked}>
           <legend>Servidores do cliente</legend>
+          {client?.discordLinked && (
+            <p className="field-help">
+              Os vínculos desta conta são sincronizados com as permissões do
+              Discord.
+            </p>
+          )}
           {guilds.length ? (
             guilds.map((guild) => (
               <label key={guild.id} className="checkbox-label">
@@ -345,9 +354,15 @@ export function ClientDialog({
 
 export function AccountForm({
   user,
+  hasPassword = true,
+  discordLinked = false,
+  billingEmail = null,
   onSaved,
 }: {
   user: PortalUser;
+  hasPassword?: boolean;
+  discordLinked?: boolean;
+  billingEmail?: string | null;
   onSaved: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -395,48 +410,72 @@ export function AccountForm({
             />
           </label>
           <label>
-            Email
+            Email de acesso
             <input
               name="email"
               type="email"
-              defaultValue={user.email}
-              required
+              readOnly={discordLinked}
+              defaultValue={user.email ?? ""}
+              required={!discordLinked}
               maxLength={191}
               autoComplete="username"
             />
           </label>
         </div>
       </section>
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>Alterar senha</h2>
-            <p>Preencha os campos para definir uma nova senha.</p>
+      {user.role === "CLIENT" && (
+        <section className="panel">
+          <div className="section-heading">
+            <h2>Contato para cobranças</h2>
           </div>
-        </div>
-        <div className="form-grid">
           <label>
-            Senha atual
+            Email para cobranças
             <input
-              name="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
+              name="billingEmail"
+              type="email"
+              maxLength={191}
+              defaultValue={billingEmail ?? user.email ?? ""}
+              autoComplete="email"
             />
+            <small>
+              Pode ser diferente do email de acesso. Necessário para contratar
+              um plano.
+            </small>
           </label>
-          <label>
-            Nova senha
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={128}
-              placeholder="Pelo menos 10 caracteres"
-            />
-          </label>
-        </div>
-      </section>
+        </section>
+      )}
+      {hasPassword && (
+        <section className="panel">
+          <div className="section-heading">
+            <div>
+              <h2>Alterar senha</h2>
+              <p>Preencha os campos para definir uma nova senha.</p>
+            </div>
+          </div>
+          <div className="form-grid">
+            <label>
+              Senha atual
+              <input
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+              />
+            </label>
+            <label>
+              Nova senha
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={128}
+                placeholder="Pelo menos 10 caracteres"
+              />
+            </label>
+          </div>
+        </section>
+      )}
       {error && (
         <div className="form-error" role="alert">
           {error}
