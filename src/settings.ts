@@ -5,6 +5,8 @@ import type {
 import type { CommandMode } from "./generated/prisma/enums.js";
 import { guildEntitlement } from "./billing/entitlements.js";
 import { HttpError } from "./portal/auth.js";
+import { isValidPrefix, prefixValidationMessage } from "./prefix.js";
+export { isValidPrefix } from "./prefix.js";
 
 export type Settings = GuildCommandSettings;
 export type { CommandMode };
@@ -13,10 +15,6 @@ export const commandModes: readonly CommandMode[] = ["SLASH", "PREFIX", "BOTH"];
 
 export function isCommandMode(value: string): value is CommandMode {
   return commandModes.some((mode) => mode === value);
-}
-
-export function isValidPrefix(value: string): boolean {
-  return value.length <= 12 && /^[^\s\p{C}`<>@/\\]{1,12}$/u.test(value);
 }
 
 export function effectiveMode(
@@ -86,9 +84,7 @@ export class SettingsRepository {
   async setPrefix(guildId: string, prefix: string): Promise<Settings> {
     await this.requirePrefix(guildId);
     if (!isValidPrefix(prefix)) {
-      throw new Error(
-        "Use um prefixo válido de 1 a 12 caracteres, como !, ? ou nimbo!.",
-      );
+      throw new Error(prefixValidationMessage);
     }
     await this.get(guildId);
     return this.database.guildCommandSettings.update({

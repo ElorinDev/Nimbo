@@ -21,6 +21,7 @@ import type { PanelContext, PanelPage } from "./panels.js";
 import { effectiveMode, isCommandMode, isPrefixHelp, isValidPrefix } from "./settings.js";
 import type { Settings, SettingsRepository } from "./settings.js";
 import { HttpError } from "./portal/auth.js";
+import { prefixValidationMessage } from "./prefix.js";
 
 type CachedInteraction = ChatInputCommandInteraction<"cached"> | ButtonInteraction<"cached">
   | StringSelectMenuInteraction<"cached"> | ModalSubmitInteraction<"cached">;
@@ -145,7 +146,7 @@ export async function handleInteraction(
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const prefix = interaction.fields.getTextInputValue("prefix");
     if (!prefixEnabled || !isValidPrefix(prefix)) {
-      await interaction.editReply({ content: "Use um prefixo de 1 a 12 caracteres, como !, ? ou nimbo!. Evite espaços, /, @, <, >, crases e barras invertidas." });
+      await interaction.editReply({ content: prefixValidationMessage });
       return;
     }
     await settings.setPrefix(interaction.guildId, prefix);

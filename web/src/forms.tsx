@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { api, errorMessage } from "./api";
+import { isValidPrefix, prefixValidationMessage } from "../../src/prefix";
 import type {
   Overview,
   PortalGuild,
@@ -42,6 +43,10 @@ export function SettingsForm({
   }, [guild.settings.mode, guild.settings.prefix, dirty]);
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!isValidPrefix(prefix)) {
+      setError(prefixValidationMessage);
+      return;
+    }
     setBusy(true);
     setError("");
     setSaved(false);
@@ -103,6 +108,7 @@ export function SettingsForm({
                 disabled={!prefixEnabled && option.value !== "SLASH"}
                 onChange={() => {
                   setMode(option.value);
+                  setError("");
                   setDirty(true);
                   setSaved(false);
                 }}
@@ -136,19 +142,26 @@ export function SettingsForm({
             <input
               value={prefix}
               onChange={(event) => {
-                setPrefix(event.target.value);
+                const value = Array.from(event.currentTarget.value)[0] ?? "";
+                event.currentTarget.setCustomValidity(
+                  value && !isValidPrefix(value) ? prefixValidationMessage : "",
+                );
+                setPrefix(value);
+                setError("");
                 setDirty(true);
                 setSaved(false);
               }}
-              maxLength={12}
+              // Um caractere Unicode pode ocupar duas unidades UTF-16.
+              maxLength={2}
+              aria-describedby="prefix-help"
               required
               disabled={!prefixEnabled}
             />
             <span>ajuda</span>
           </label>
         </div>
-        <p className="field-help">
-          Use até 12 caracteres, como !, ? ou nimbo!.
+        <p className="field-help" id="prefix-help">
+          Use apenas um caractere, como !, ? ou @.
         </p>
       </section>
       <div className="save-bar">

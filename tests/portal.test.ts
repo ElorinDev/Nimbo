@@ -191,12 +191,12 @@ test("o cliente vê seus servidores e configura o mesmo banco consultado pelo bo
   const saved = await request(
     `/guilds/${firstGuild}/settings`,
     "PATCH",
-    { mode: "BOTH", prefix: "nimbo!" },
+    { mode: "PREFIX", prefix: "@" },
     clientCookie,
   );
   assert.equal(saved.status, 200);
-  assert.equal((await repository.get(firstGuild)).prefix, "nimbo!");
-  assert.equal((await repository.get(firstGuild)).mode, "BOTH");
+  assert.equal((await repository.get(firstGuild)).prefix, "@");
+  assert.equal((await repository.get(firstGuild)).mode, "PREFIX");
   assert.equal(
     await database.auditEvent.count({
       where: {
@@ -263,7 +263,18 @@ test("a validação rejeita prefixos e contas inválidas sem gravação parcial"
     ).status,
     400,
   );
-  assert.equal((await repository.get(firstGuild)).prefix, "nimbo!");
+  assert.equal((await repository.get(firstGuild)).prefix, "@");
+  for (const prefix of ["@@", "nimbo!", " "]) {
+    const invalid = await request(
+      `/guilds/${firstGuild}/settings`,
+      "PATCH",
+      { mode: "PREFIX", prefix },
+      clientCookie,
+    );
+    assert.equal(invalid.status, 400);
+    assert.match(invalid.data.error, /exatamente um caractere/u);
+    assert.equal((await repository.get(firstGuild)).prefix, "@");
+  }
   const duplicate = await request(
     "/clients",
     "POST",

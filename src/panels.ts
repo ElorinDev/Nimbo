@@ -201,11 +201,11 @@ export function prefixModal(ownerId: string): ModalBuilder {
     .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(
       new TextInputBuilder()
         .setCustomId("prefix")
-        .setLabel("Prefixo do comando ajuda")
-        .setPlaceholder("! ou nimbo!")
+        .setLabel("Prefixo do comando ajuda (um caractere)")
+        .setPlaceholder("!, ? ou @")
         .setStyle(TextInputStyle.Short)
         .setMinLength(1)
-        .setMaxLength(12)
+        .setMaxLength(2)
         .setRequired(true),
     ));
 }

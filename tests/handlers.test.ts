@@ -118,11 +118,11 @@ test("o administrador pode salvar o prefixo pelo modal", async () => {
 
 test("o comando por mensagem abre a central do usuário com o prefixo configurado", async () => {
   const state = repositoryStub();
-  await state.repository.setPrefix(guildId, "nimbo!");
+  await state.repository.setPrefix(guildId, "@");
   const fake = interactionStub("slash");
   const replies: unknown[] = [];
   const message = {
-    content: "nimbo!ajuda",
+    content: "@ajuda",
     author: { ...fake.raw.user, bot: false },
     webhookId: null,
     guildId,
