@@ -805,11 +805,13 @@ legend {
   font-size: 1.9rem;
   letter-spacing: -0.045em;
   margin-bottom: 10px;
+  min-block-size: 2lh;
 }
 .auth-form-card > p {
   font-size: 1rem;
   line-height: 1.75;
   margin-bottom: 30px;
+  min-block-size: 3lh;
 }
 .auth-form-card form {
   display: flex;
