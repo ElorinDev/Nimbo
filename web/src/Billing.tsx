@@ -7,7 +7,6 @@ import {
   Download,
   LoaderCircle,
   Plus,
-  RefreshCw,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -625,31 +624,6 @@ export function Billing({
                               >
                                 Pagar
                               </a>
-                            )}
-                            {(!admin || can(access, "SUBSCRIPTIONS_SYNC")) && (
-                              <button
-                                className="button small secondary"
-                                disabled={
-                                  Boolean(busy) ||
-                                  !data.ready ||
-                                  row.status === "FAILED"
-                                }
-                                onClick={() =>
-                                  void action(
-                                    row.id,
-                                    async () => {
-                                      await api(
-                                        `/billing/subscriptions/${row.id}/sync`,
-                                        "POST",
-                                      );
-                                    },
-                                    "Cobrança consultada no Mercado Pago.",
-                                  )
-                                }
-                              >
-                                <RefreshCw size={14} />
-                                Atualizar cobrança
-                              </button>
                             )}
                             {(!admin || can(access, "SUBSCRIPTIONS_CANCEL")) &&
                               row.canCancel &&

@@ -2960,12 +2960,6 @@ tbody tr:hover {
   .page-heading {
     align-items: flex-start;
   }
-  .refresh-button span {
-    display: none;
-  }
-  .refresh-button {
-    padding: 10px;
-  }
   .form-grid {
     grid-template-columns: 1fr;
   }

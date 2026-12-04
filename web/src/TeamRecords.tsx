@@ -610,13 +610,13 @@ function RecordState({
   empty: boolean;
   message: string;
 }) {
-  if (error)
+  if (error && empty)
     return (
       <div className="form-error team-list-error" role="alert">
-        {error} Use Atualizar equipe para tentar novamente.
+        {error} Uma nova consulta será feita automaticamente.
       </div>
     );
-  if (loading)
+  if (loading && empty)
     return (
       <div className="team-list-loading" role="status">
         <LoaderCircle size={20} className="spin" />
@@ -624,7 +624,16 @@ function RecordState({
       </div>
     );
   if (empty) return <Empty>{message}</Empty>;
-  return children;
+  return (
+    <>
+      {error && (
+        <div className="form-error team-list-error" role="alert">
+          {error} Uma nova consulta será feita automaticamente.
+        </div>
+      )}
+      {children}
+    </>
+  );
 }
 function Pagination({
   page,

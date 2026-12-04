@@ -35,11 +35,28 @@ export function Roles({ onChanged }: { onChanged: () => Promise<void> }) {
     [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<Role | null | undefined>(),
     [removing, setRemoving] = useState<Role>();
+  const sequence = useRef(0);
   async function load() {
-    setData(await api<RoleData>("/admin-roles"));
+    const request = ++sequence.current;
+    const next = await api<RoleData>("/admin-roles");
+    if (sequence.current === request) {
+      setData(next);
+      setError("");
+    }
   }
   useEffect(() => {
-    void load().catch((failure) => setError(errorMessage(failure)));
+    let active = true;
+    const poll = () =>
+      void load().catch((failure) => {
+        if (active) setError(errorMessage(failure));
+      });
+    poll();
+    const timer = window.setInterval(poll, 30000);
+    return () => {
+      active = false;
+      sequence.current++;
+      window.clearInterval(timer);
+    };
   }, []);
   async function changed() {
     await load();
@@ -140,7 +157,7 @@ export function Roles({ onChanged }: { onChanged: () => Promise<void> }) {
             );
             await changed().catch(() =>
               setError(
-                "Cargo salvo. Atualize a página para recarregar a equipe.",
+                "Cargo salvo. Os dados serão consultados novamente automaticamente.",
               ),
             );
           }}
@@ -158,7 +175,7 @@ export function Roles({ onChanged }: { onChanged: () => Promise<void> }) {
             setNotice("Cargo excluído. O histórico foi preservado.");
             await changed().catch(() =>
               setError(
-                "Cargo excluído. Atualize a página para recarregar a equipe.",
+                "Cargo excluído. Os dados serão consultados novamente automaticamente.",
               ),
             );
           }}

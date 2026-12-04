@@ -1,12 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Activity,
-  ArrowLeft,
-  ArrowRight,
-  Filter,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Filter, Search } from "lucide-react";
 import { activityCategories, describeActivity } from "../../src/activity";
 import type { PortalEvent } from "../../src/portal/contracts";
 import { api, errorMessage } from "./api";
@@ -65,40 +58,43 @@ export function ActivityPage() {
     [category, setCategory] = useState("all"),
     [days, setDays] = useState("0"),
     [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false),
-    [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(false);
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    const timer = window.setTimeout(
-      () => {
-        const params = new URLSearchParams({
-          q: query,
-          category,
-          days,
-          page: String(page),
+    let pending = false;
+    const load = () => {
+      if (pending) return;
+      pending = true;
+      setLoading(true);
+      const params = new URLSearchParams({
+        q: query,
+        category,
+        days,
+        page: String(page),
+      });
+      void api<Result>(`/activity?${params}`)
+        .then((result) => {
+          if (active) {
+            setData(result);
+            setError("");
+          }
+        })
+        .catch((failure) => {
+          if (active) setError(errorMessage(failure));
+        })
+        .finally(() => {
+          pending = false;
+          if (active) setLoading(false);
         });
-        void api<Result>(`/activity?${params}`)
-          .then((result) => {
-            if (active) {
-              setData(result);
-              setError("");
-            }
-          })
-          .catch((failure) => {
-            if (active) setError(errorMessage(failure));
-          })
-          .finally(() => {
-            if (active) setLoading(false);
-          });
-      },
-      query ? 250 : 0,
-    );
+    };
+    const timer = window.setTimeout(load, query ? 250 : 0);
+    const poll = window.setInterval(load, 30000);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      window.clearInterval(poll);
     };
-  }, [query, category, days, page, revision]);
+  }, [query, category, days, page]);
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / 25));
   return (
     <div className="activity-page">
@@ -114,14 +110,6 @@ export function ActivityPage() {
             servidor de cada evento.
           </p>
         </div>
-        <button
-          className="button secondary"
-          disabled={loading}
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          <RefreshCw size={16} className={loading ? "spin" : ""} />
-          Atualizar histórico
-        </button>
       </section>
       <section className="panel activity-records">
         <div className="activity-filters">

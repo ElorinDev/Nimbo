@@ -4,7 +4,6 @@ import {
   Check,
   Copy,
   LoaderCircle,
-  RefreshCw,
   ShieldCheck,
   X,
   Users,
@@ -56,23 +55,36 @@ export function AdminAccess({ access }: { access: Access }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [tab, setTab] = useState<Tab>("members"),
-    [revision, setRevision] = useState(0),
-    [loading, setLoading] = useState(false);
+    [revision, setRevision] = useState(0);
   const [detail, setDetail] = useState<string>(),
     [confirm, setConfirm] = useState<TeamAction>(),
     [freshInvite, setFreshInvite] = useState<IssuedTeamInvite>();
   const [showInvite, setShowInvite] = useState(false);
+  const sequence = useRef(0);
   const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await api<TeamOverview>("/admin-access"));
+    const request = ++sequence.current;
+    const next = await api<TeamOverview>("/admin-access");
+    if (sequence.current === request) {
+      setData(next);
       setError("");
-    } finally {
-      setLoading(false);
     }
   }, []);
   useEffect(() => {
-    void load().catch((failure) => setError(errorMessage(failure)));
+    let active = true;
+    const poll = () =>
+      void load().catch((failure) => {
+        if (active) setError(errorMessage(failure));
+      });
+    poll();
+    const timer = window.setInterval(() => {
+      poll();
+      setRevision((value) => value + 1);
+    }, 30000);
+    return () => {
+      active = false;
+      sequence.current++;
+      window.clearInterval(timer);
+    };
   }, [load]);
   async function refresh() {
     setRevision((value) => value + 1);
@@ -97,7 +109,7 @@ export function AdminAccess({ access }: { access: Access }) {
     );
     await refresh().catch(() =>
       setError(
-        "Convite gerado. Atualize a equipe para recarregar os demais dados.",
+        "Convite gerado. Os demais dados serão consultados novamente automaticamente.",
       ),
     );
   }
@@ -148,7 +160,7 @@ export function AdminAccess({ access }: { access: Access }) {
     setConfirm(undefined);
     await refresh().catch(() =>
       setError(
-        "Alteração concluída. Atualize a página para recarregar os dados da equipe.",
+        "Alteração concluída. Os dados da equipe serão consultados novamente automaticamente.",
       ),
     );
   }
@@ -245,18 +257,6 @@ export function AdminAccess({ access }: { access: Access }) {
                   Convidar membro
                 </button>
               )}
-              <button
-                className="button secondary"
-                disabled={loading}
-                onClick={() =>
-                  void refresh().catch((failure) =>
-                    setError(errorMessage(failure)),
-                  )
-                }
-              >
-                <RefreshCw size={16} className={loading ? "spin" : ""} />
-                Atualizar equipe
-              </button>
             </div>
           </section>
           <div className="team-metrics">
