@@ -9,7 +9,7 @@ export interface TeamSummary {
 export interface TeamMember {
   adminRoleId: string | null;
   adminRoleName: string;
-  management: boolean;
+  fullAccess: boolean;
   id: string;
   name: string;
   email: string | null;
@@ -18,7 +18,7 @@ export interface TeamMember {
   lastLoginAt: string | null;
 }
 export interface TeamOverview {
-  managementCount: number;
+  administratorCount: number;
   assignableRoles: { id: string; name: string }[];
   currentUserId: string;
   summary: TeamSummary;

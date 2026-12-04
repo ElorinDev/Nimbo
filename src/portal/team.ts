@@ -50,7 +50,9 @@ function member(row: Prisma.UserGetPayload<{ select: typeof memberSelect }>) {
   return {
     ...identity,
     adminRoleName: adminRole?.name ?? "Sem cargo",
-    management: Boolean(adminRole?.active && adminRole.code === "GERENCIA"),
+    fullAccess: Boolean(
+      adminRole?.active && adminRole.code === "ADMINISTRADOR",
+    ),
     lastLoginAt: auditEvents[0]?.createdAt ?? null,
   };
 }
@@ -114,13 +116,13 @@ export function registerTeamRoutes(app: Express, accounts: AdminAccounts) {
     ]);
     response.json({
       currentUserId: actor.id,
-      managementCount: admins.filter(
+      administratorCount: admins.filter(
         (item) =>
           item.active &&
           item.adminRole?.active &&
-          item.adminRole.code === "GERENCIA",
+          item.adminRole.code === "ADMINISTRADOR",
       ).length,
-      assignableRoles: (await accessFor(database, actor))?.management
+      assignableRoles: (await accessFor(database, actor))?.fullAccess
         ? await database.adminRole.findMany({
             where: { active: true },
             select: { id: true, name: true },

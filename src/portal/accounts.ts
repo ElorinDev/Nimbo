@@ -9,7 +9,7 @@ import {
   validatePassword,
 } from "./auth.js";
 import type { PortalMailer } from "./mail.js";
-import { requireManager } from "./authorization.js";
+import { requireAdministrator } from "./authorization.js";
 
 export class AdminAccounts {
   private pendingMail = new Set<Promise<void>>();
@@ -396,7 +396,7 @@ export class AdminAccounts {
     tx: import("../generated/prisma/client.js").Prisma.TransactionClient,
     actorId: string,
   ) {
-    return requireManager(tx, actorId);
+    return requireAdministrator(tx, actorId);
   }
   private async changeAccess(
     actorId: string,
@@ -420,19 +420,19 @@ export class AdminAccounts {
         if (
           action !== "reactivate" &&
           target.active &&
-          target.adminRole?.code === "GERENCIA" &&
+          target.adminRole?.code === "ADMINISTRADOR" &&
           (await tx.user.count({
             where: {
               role: "ADMIN",
               active: true,
               removedAt: null,
-              adminRole: { code: "GERENCIA", active: true },
+              adminRole: { code: "ADMINISTRADOR", active: true },
             },
           })) <= 1
         )
           throw new HttpError(
             409,
-            "É necessário manter pelo menos um membro ativo da Gerência.",
+            "É necessário manter pelo menos um Administrador ativo.",
           );
         if (action !== "remove" && target.active === (action === "reactivate"))
           throw new HttpError(

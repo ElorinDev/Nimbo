@@ -181,7 +181,7 @@ before(async () => {
       name: "Admin",
       email: "admin@nimbo.test",
       role: "ADMIN",
-      adminRoleId: "gerencia",
+      adminRoleId: "administrador",
       credential: { create: { passwordHash } },
     },
   });

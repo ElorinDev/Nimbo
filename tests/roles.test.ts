@@ -17,6 +17,7 @@ import { SettingsRepository } from "../src/settings.js";
 import { createPortalApp } from "../src/portal/app.js";
 import { hashPassword, newSession } from "../src/portal/auth.js";
 import { AdminRoles } from "../src/portal/roles.js";
+import { adminPermissions } from "../src/admin-permissions.js";
 
 const work = resolve("work");
 mkdirSync(work, { recursive: true });
@@ -29,6 +30,8 @@ let origin = "",
   rootId = "",
   support = "",
   supportId = "",
+  operations = "",
+  operationsId = "",
   finance = "",
   auditor = "",
   client = "",
@@ -113,14 +116,20 @@ before(async () => {
   const setup = await request(
     "/admin/auth/setup",
     "POST",
-    { name: "Gerente", email: "manager@nimbo.test", password },
+    { name: "Administrador", email: "admin@nimbo.test", password },
     "",
   );
   assert.equal(setup.status, 201);
   root = setup.cookie;
   rootId = setup.data.user.id;
   const passwordHash = await hashPassword(password);
-  for (const adminRoleId of ["suporte", "financeiro", "auditor", null]) {
+  for (const adminRoleId of [
+    "gerencia",
+    "suporte",
+    "financeiro",
+    "auditor",
+    null,
+  ]) {
     const session = newSession();
     const user = await database.user.create({
       data: {
@@ -135,7 +144,10 @@ before(async () => {
       },
     });
     const cookie = `nimbo_admin_session=${session.token}`;
-    if (adminRoleId === "suporte") {
+    if (adminRoleId === "gerencia") {
+      operations = cookie;
+      operationsId = user.id;
+    } else if (adminRoleId === "suporte") {
       support = cookie;
       supportId = user.id;
     } else if (adminRoleId === "financeiro") finance = cookie;
@@ -167,7 +179,7 @@ after(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-test("migração preserva administradores e convites antigos em Gerência sem promover clientes", () => {
+test("migrações preservam o controle completo em Administrador, separam Gerência e não promovem clientes", () => {
   const previous = new Sqlite(join(directory, "migration.db"));
   try {
     const migrations = readdirSync(resolve("prisma/migrations"), {
@@ -221,21 +233,83 @@ test("migração preserva administradores e convites antigos em Gerência sem pr
         .role,
       "gerencia",
     );
+    previous.exec(
+      "INSERT INTO users (id,name,role,admin_role_id) VALUES ('existing-support','Suporte existente','ADMIN','suporte')",
+    );
+    previous.exec(
+      readFileSync(
+        resolve(
+          "prisma/migrations/20261204210000_split_admin_roles/migration.sql",
+        ),
+        "utf8",
+      ),
+    );
+    assert.equal(
+      previous
+        .prepare("SELECT admin_role_id AS role FROM users WHERE id='old-admin'")
+        .get().role,
+      "administrador",
+    );
+    assert.equal(
+      previous.prepare("SELECT admin_role_id AS role FROM admin_invites").get()
+        .role,
+      "administrador",
+    );
+    assert.equal(
+      previous
+        .prepare(
+          "SELECT admin_role_id AS role FROM users WHERE id='old-client'",
+        )
+        .get().role,
+      null,
+    );
+    assert.equal(
+      previous
+        .prepare(
+          "SELECT admin_role_id AS role FROM users WHERE id='existing-support'",
+        )
+        .get().role,
+      "suporte",
+    );
+    const permissions = (id: string) =>
+      previous
+        .prepare(
+          "SELECT permission_code AS code FROM admin_role_permissions WHERE role_id=? ORDER BY code",
+        )
+        .all(id)
+        .map((row) => row.code);
+    assert.deepEqual(
+      permissions("administrador"),
+      adminPermissions.map((item) => item.code).sort(),
+    );
+    assert.deepEqual(
+      permissions("gerencia"),
+      adminPermissions
+        .filter((item) => !("administratorOnly" in item))
+        .map((item) => item.code)
+        .sort(),
+    );
     assert.deepEqual(previous.pragma("foreign_key_check"), []);
   } finally {
     previous.close();
   }
 });
 
-test("Gerência possui controle completo; cargos menores e clientes não gerenciam cargos", async () => {
+test("Administrador possui controle completo; cargos menores e clientes não gerenciam cargos", async () => {
   const session = await request("/admin/session");
-  assert.equal(session.data.user.adminAccess.roleName, "Gerência");
-  assert.equal(session.data.user.adminAccess.management, true);
+  assert.equal(session.data.user.adminAccess.roleName, "Administrador");
+  assert.equal(session.data.user.adminAccess.fullAccess, true);
   const roles = await request("/admin/admin-roles");
   assert.equal(roles.status, 200);
-  assert.equal(roles.data.roles.length, 4);
-  assert.ok(roles.data.roles.find((role) => role.id === "gerencia").protected);
-  for (const cookie of [support, finance, auditor, roleless]) {
+  assert.equal(roles.data.roles.length, 5);
+  assert.ok(
+    roles.data.roles.find((role) => role.id === "administrador").protected,
+  );
+  assert.equal(
+    roles.data.roles.find((role) => role.id === "gerencia").protected,
+    false,
+  );
+  for (const cookie of [operations, support, finance, auditor, roleless]) {
     assert.equal(
       (await request("/admin/admin-roles", "GET", undefined, cookie)).status,
       403,
@@ -271,6 +345,207 @@ test("Gerência possui controle completo; cargos menores e clientes não gerenci
     (await request("/admin/admin-roles", "GET", undefined, "")).status,
     401,
   );
+});
+
+test("Gerência gerencia clientes e planos, consulta a equipe e não altera cargos, acessos ou versões", async () => {
+  const overview = await request(
+    "/admin/overview",
+    "GET",
+    undefined,
+    operations,
+  );
+  const access = overview.data.user.adminAccess;
+  assert.equal(access.roleName, "Gerência");
+  assert.equal(access.fullAccess, false);
+  assert.deepEqual(
+    [...access.permissions].sort(),
+    adminPermissions
+      .filter((item) => !("administratorOnly" in item))
+      .map((item) => item.code)
+      .sort(),
+  );
+  assert.ok(overview.data.clients.length > 0);
+  assert.ok(overview.data.guilds.length > 0);
+  assert.ok(overview.data.events.length > 0);
+  const created = await request(
+    "/admin/clients",
+    "POST",
+    {
+      name: "Cliente operacional",
+      email: "operational-customer@nimbo.test",
+      password,
+      guildIds: [guildId],
+    },
+    operations,
+  );
+  assert.equal(created.status, 201);
+  assert.equal(
+    (
+      await request(
+        `/admin/clients/${created.data.user.id}`,
+        "PATCH",
+        { name: "Cliente revisado", phone: "3333", active: false },
+        operations,
+      )
+    ).status,
+    200,
+  );
+  const plan = await request(
+    "/admin/billing/plans",
+    "POST",
+    {
+      name: "Plano operacional",
+      description: "Criado pela Gerência",
+      active: true,
+      features: [],
+      amountCents: 1,
+      everyMonths: 1,
+    },
+    operations,
+  );
+  assert.equal(plan.status, 201);
+  assert.equal(
+    (
+      await request(
+        `/admin/billing/plans/${plan.data.id}`,
+        "PATCH",
+        {
+          name: "Plano revisado",
+          description: "Ajustado pela Gerência",
+          active: true,
+          features: [],
+          amountCents: 2,
+          everyMonths: 1,
+        },
+        operations,
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await request("/admin/activity", "GET", undefined, operations)).status,
+    200,
+  );
+  const team = await request(
+    "/admin/admin-access",
+    "GET",
+    undefined,
+    operations,
+  );
+  assert.equal(team.status, 200);
+  assert.deepEqual(team.data.assignableRoles, []);
+  assert.equal(team.data.administratorCount, 1);
+  assert.equal(
+    team.data.admins.find((member) => member.id === operationsId).fullAccess,
+    false,
+  );
+  for (const [path, method, body] of [
+    [
+      "/admin/admin-access/invites",
+      "POST",
+      {
+        name: "Sem autorização",
+        email: "forbidden-invite@nimbo.test",
+        adminRoleId: "administrador",
+        confirm: true,
+      },
+    ],
+    [
+      `/admin/admin-access/accounts/${rootId}`,
+      "PATCH",
+      { active: false, confirm: true },
+    ],
+    [`/admin/admin-access/accounts/${supportId}`, "DELETE", { confirm: true }],
+    [
+      `/admin/admin-access/accounts/${operationsId}/role`,
+      "PUT",
+      { adminRoleId: "administrador", confirm: true },
+    ],
+    [
+      "/admin/admin-roles/gerencia",
+      "PATCH",
+      { name: "Gerência", permissions: ["TEAM_MANAGE"] },
+    ],
+    ["/admin/updates/apply", "POST", { version: "v0.8.0", confirm: true }],
+  ] as const)
+    assert.equal((await request(path, method, body, operations)).status, 403);
+  assert.equal(updateCalls, 0);
+  assert.equal(
+    await database.adminAccessRequest.count({
+      where: { email: "forbidden-invite@nimbo.test" },
+    }),
+    0,
+  );
+  assert.equal(
+    (await database.user.findUniqueOrThrow({ where: { id: operationsId } }))
+      .adminRoleId,
+    "gerencia",
+  );
+});
+
+test("Administrador edita Gerência sem promover o cargo e permissões exclusivas são filtradas mesmo se inseridas no banco", async () => {
+  const permitted = adminPermissions
+    .filter((item) => !("administratorOnly" in item))
+    .map((item) => item.code);
+  assert.equal(
+    (
+      await request("/admin/admin-roles/gerencia", "PATCH", {
+        name: "Gerência",
+        description: "Gestão operacional",
+        permissions: permitted,
+        code: "ADMINISTRADOR",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await database.adminRole.findUniqueOrThrow({ where: { id: "gerencia" } }))
+      .code,
+    "GERENCIA",
+  );
+  await database.adminRolePermission.createMany({
+    data: ["TEAM_MANAGE", "ROLES_MANAGE", "UPDATES_APPLY"].map(
+      (permissionCode) => ({ roleId: "gerencia", permissionCode }),
+    ),
+  });
+  try {
+    const session = await request(
+      "/admin/session",
+      "GET",
+      undefined,
+      operations,
+    );
+    assert.equal(session.data.user.adminAccess.fullAccess, false);
+    assert.deepEqual(
+      [...session.data.user.adminAccess.permissions].sort(),
+      [...permitted].sort(),
+    );
+    assert.equal(
+      (await request("/admin/admin-roles", "GET", undefined, operations))
+        .status,
+      403,
+    );
+    assert.equal(
+      (
+        await request(
+          "/admin/updates/apply",
+          "POST",
+          { confirm: true },
+          operations,
+        )
+      ).status,
+      403,
+    );
+  } finally {
+    await database.adminRolePermission.deleteMany({
+      where: {
+        roleId: "gerencia",
+        permissionCode: {
+          in: ["TEAM_MANAGE", "ROLES_MANAGE", "UPDATES_APPLY"],
+        },
+      },
+    });
+  }
 });
 
 test("Suporte edita somente contatos sem mudar senha, identificação, situação ou vínculos", async () => {
@@ -366,8 +641,13 @@ test("Financeiro e Auditor recebem somente os dados das suas áreas e contas sem
     assert.equal((await request(path, "GET", undefined, roleless)).status, 403);
 });
 
-test("Gerência cria cargos personalizados, preserva o próprio cargo e impede permissões de gestão delegadas", async () => {
-  for (const permissions of [["UNKNOWN"], ["ROLES_MANAGE"], ["TEAM_MANAGE"]])
+test("Administrador cria cargos personalizados, preserva o próprio cargo e impede permissões exclusivas delegadas", async () => {
+  for (const permissions of [
+    ["UNKNOWN"],
+    ["ROLES_MANAGE"],
+    ["TEAM_MANAGE"],
+    ["UPDATES_APPLY"],
+  ])
     assert.equal(
       (
         await request("/admin/admin-roles", "POST", {
@@ -380,7 +660,7 @@ test("Gerência cria cargos personalizados, preserva o próprio cargo e impede p
   assert.equal(
     (
       await request("/admin/admin-roles", "POST", {
-        name: "gerencia",
+        name: "administrador",
         permissions: [],
       })
     ).status,
@@ -388,7 +668,7 @@ test("Gerência cria cargos personalizados, preserva o próprio cargo e impede p
   );
   assert.equal(
     (
-      await request("/admin/admin-roles/gerencia", "PATCH", {
+      await request("/admin/admin-roles/administrador", "PATCH", {
         name: "Outro nome",
         permissions: [],
       })
@@ -396,8 +676,11 @@ test("Gerência cria cargos personalizados, preserva o próprio cargo e impede p
     409,
   );
   assert.equal(
-    (await request("/admin/admin-roles/gerencia", "DELETE", { confirm: true }))
-      .status,
+    (
+      await request("/admin/admin-roles/administrador", "DELETE", {
+        confirm: true,
+      })
+    ).status,
     409,
   );
   const created = await request("/admin/admin-roles", "POST", {
@@ -504,7 +787,7 @@ test("o convite aplica o cargo escolhido no cadastro e ignora tentativas de prom
       token: tokenFrom(invite.data.url),
       name: "Convidado",
       password,
-      adminRoleId: "gerencia",
+      adminRoleId: "administrador",
     },
     "",
   );
@@ -519,7 +802,7 @@ test("o convite aplica o cargo escolhido no cadastro e ignora tentativas de prom
     { email: member.email, password },
     "",
   );
-  assert.equal(login.data.user.adminAccess.management, false);
+  assert.equal(login.data.user.adminAccess.fullAccess, false);
   assert.equal(
     (await request("/admin/admin-roles", "GET", undefined, login.cookie))
       .status,
@@ -649,7 +932,7 @@ test("permissões de consulta não autorizam mutações, rotas novas ou históri
         {
           name: "Leitor",
           email: reader.email,
-          adminRoleId: "gerencia",
+          adminRoleId: "administrador",
           role: "ADMIN",
         },
         cookie,
@@ -664,13 +947,13 @@ test("permissões de consulta não autorizam mutações, rotas novas ou históri
   );
 });
 
-test("alterações simultâneas de cargo e suspensão preservam a última Gerência, mesmo com outros administradores ativos", async () => {
+test("alterações simultâneas de cargo e suspensão preservam o último Administrador, mesmo com outros administradores ativos", async () => {
   const session = newSession();
   const second = await database.user.create({
     data: {
-      name: "Segundo gerente",
+      name: "Segundo administrador",
       role: "ADMIN",
-      adminRoleId: "gerencia",
+      adminRoleId: "administrador",
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
       },
@@ -678,7 +961,7 @@ test("alterações simultâneas de cargo e suspensão preservam a última Gerên
   });
   const results = await Promise.all([
     request(`/admin/admin-access/accounts/${second.id}/role`, "PUT", {
-      adminRoleId: "suporte",
+      adminRoleId: "gerencia",
       confirm: true,
     }),
     request(
@@ -695,14 +978,18 @@ test("alterações simultâneas de cargo e suspensão preservam a última Gerên
         role: "ADMIN",
         active: true,
         removedAt: null,
-        adminRole: { code: "GERENCIA", active: true },
+        adminRole: { code: "ADMINISTRADOR", active: true },
       },
     }),
     1,
   );
   assert.ok(
     (await database.user.count({
-      where: { role: "ADMIN", active: true, adminRoleId: { not: "gerencia" } },
+      where: {
+        role: "ADMIN",
+        active: true,
+        adminRoleId: { not: "administrador" },
+      },
     })) > 1,
   );
 });

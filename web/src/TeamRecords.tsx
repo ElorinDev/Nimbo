@@ -113,7 +113,7 @@ export function Members({
             <table className="team-members-table">
               <thead>
                 <tr>
-                  <th>Administrador</th>
+                  <th>Membro</th>
                   <th>Situação</th>
                   <th>Cadastro</th>
                   <th>Último acesso</th>
@@ -158,11 +158,11 @@ export function Members({
                       <td>
                         <button
                           className="button secondary small"
-                          aria-label={`Gerenciar administrador ${item.name}`}
+                          aria-label={`Ver detalhes de ${item.name}`}
                           onClick={() => onDetail(item.id)}
                         >
                           <Eye size={15} />
-                          Gerenciar
+                          Ver detalhes
                         </button>
                       </td>
                     </tr>

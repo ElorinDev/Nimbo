@@ -51,7 +51,7 @@ export type TeamAction = {
   email: string | null;
 };
 export function AdminAccess({ access }: { access: Access }) {
-  const manager = access.management;
+  const administrator = access.fullAccess;
   const [data, setData] = useState<TeamOverview>(),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -184,7 +184,7 @@ export function AdminAccess({ access }: { access: Access }) {
       count: data?.summary.openInvites ?? 0,
       icon: Mail,
     },
-    ...(manager
+    ...(administrator
       ? [
           {
             id: "roles" as const,
@@ -236,13 +236,13 @@ export function AdminAccess({ access }: { access: Access }) {
               </p>
             </div>
             <div className="team-intro-actions">
-              {manager && (
+              {administrator && (
                 <button
                   className="button primary"
                   onClick={() => setShowInvite(true)}
                 >
                   <UserPlus size={17} />
-                  Convidar administrador
+                  Convidar membro
                 </button>
               )}
               <button
@@ -262,7 +262,7 @@ export function AdminAccess({ access }: { access: Access }) {
           <div className="team-metrics">
             {[
               {
-                label: "Administradores ativos",
+                label: "Membros ativos",
                 value: data.summary.active,
                 icon: UserCheck,
                 color: "green",
@@ -392,26 +392,26 @@ export function AdminAccess({ access }: { access: Access }) {
               <Requests
                 revision={revision}
                 onAction={setConfirm}
-                manage={manager}
+                manage={administrator}
               />
             )}
             {tab === "invites" && (
               <Invites
-                manage={manager}
+                manage={administrator}
                 revision={revision}
                 onAction={setConfirm}
                 freshInvite={freshInvite}
                 onCopy={copyInvite}
               />
             )}
-            {tab === "roles" && manager && <Roles onChanged={refresh} />}
+            {tab === "roles" && administrator && <Roles onChanged={refresh} />}
           </section>
           <aside className="info-note team-footnote">
             <ShieldCheck size={19} />
             <p>
               O cargo define as áreas e ações disponíveis. A própria conta e o
-              último membro ativo da Gerência são protegidos. Suspensões,
-              reativações e remoções ficam registradas em Atividades.
+              último Administrador ativo são protegidos. Suspensões, reativações
+              e remoções ficam registradas em Atividades.
             </p>
           </aside>
           {!data.mailReady && (
@@ -427,8 +427,8 @@ export function AdminAccess({ access }: { access: Access }) {
           key={detail}
           id={detail}
           currentUserId={data.currentUserId}
-          activeCount={data.managementCount}
-          manager={manager}
+          activeCount={data.administratorCount}
+          administrator={administrator}
           roles={data.assignableRoles}
           onRoleChanged={async () => {
             setDetail(undefined);
@@ -488,7 +488,7 @@ function InviteAdminDialog({
   );
   return (
     <Modal
-      title="Convidar administrador"
+      title="Convidar membro"
       titleId="team-invite-title"
       onClose={onClose}
       busy={busy}
@@ -519,7 +519,7 @@ function InviteAdminDialog({
             value={name}
             disabled={busy}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Nome do novo administrador"
+            placeholder="Nome do novo membro"
           />
         </label>
         <label>
@@ -642,11 +642,11 @@ function MemberDialog({
   activeCount,
   onClose,
   onAction,
-  manager,
+  administrator,
   roles,
   onRoleChanged,
 }: {
-  manager: boolean;
+  administrator: boolean;
   roles: TeamOverview["assignableRoles"];
   onRoleChanged: () => Promise<void>;
   id: string;
@@ -676,16 +676,16 @@ function MemberDialog({
     };
   }, [id]);
   const protectedAccount =
-    !manager ||
+    !administrator ||
     id === currentUserId ||
-    Boolean(data?.active && data.management && activeCount <= 1);
+    Boolean(data?.active && data.fullAccess && activeCount <= 1);
   function act(kind: TeamAction["kind"]) {
     if (data)
       onAction({ kind, id: data.id, name: data.name, email: data.email });
   }
   return (
     <Modal
-      title="Detalhes do administrador"
+      title="Detalhes do membro"
       titleId="team-member-title"
       wide
       onClose={onClose}
@@ -698,7 +698,7 @@ function MemberDialog({
       {!data && !error && (
         <p className="team-list-loading">
           <LoaderCircle className="spin" size={20} />
-          Carregando administrador…
+          Carregando membro…
         </p>
       )}
       {data && (
@@ -737,7 +737,7 @@ function MemberDialog({
               </dd>
             </div>
           </dl>
-          {manager && (
+          {administrator && (
             <form
               className="team-role-assignment"
               onSubmit={(event) => {
@@ -784,8 +784,8 @@ function MemberDialog({
                 Salvar cargo
               </button>
               <p className="field-help">
-                A alteração encerra as sessões do membro. O último gerente ativo
-                permanece protegido.
+                A alteração encerra as sessões do membro. O último Administrador
+                ativo permanece protegido.
               </p>
             </form>
           )}
@@ -810,7 +810,7 @@ function MemberDialog({
             <h3>Últimas ações desta conta</h3>
             <RecentActivity events={data.events} />
           </section>
-          {manager && (
+          {administrator && (
             <div className="team-member-actions">
               <button
                 className="button secondary"
@@ -835,9 +835,9 @@ function MemberDialog({
               </button>
             </div>
           )}
-          {manager && protectedAccount && (
+          {administrator && protectedAccount && (
             <p className="management-footnote">
-              A própria conta e o último membro ativo da Gerência não podem ser
+              A própria conta e o último Administrador ativo não podem ser
               suspensos ou removidos.
             </p>
           )}
@@ -897,19 +897,19 @@ function ConfirmDialog({
       button: "Revogar convite",
     },
     suspend: {
-      title: "Suspender administrador?",
+      title: "Suspender membro?",
       description:
         "O acesso será bloqueado imediatamente. As sessões e recuperações de senha serão revogadas. A senha e o histórico serão preservados para uma futura reativação.",
       button: "Suspender acesso",
     },
     reactivate: {
-      title: "Reativar administrador?",
+      title: "Reativar membro?",
       description:
         "Esta pessoa poderá entrar novamente com as permissões de seu cargo. As sessões anteriores continuarão encerradas.",
       button: "Reativar acesso",
     },
     remove: {
-      title: "Remover administrador?",
+      title: "Remover membro?",
       description:
         "As sessões, a senha e as recuperações serão revogadas. A conta sairá da equipe, preservando seu histórico de operações.",
       button: "Remover acesso",

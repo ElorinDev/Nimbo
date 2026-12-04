@@ -48,26 +48,27 @@ export const adminPermissions = [
     code: "UPDATES_APPLY",
     name: "Instalar atualizações",
     group: "Atualizações",
+    administratorOnly: true,
   },
   { code: "TEAM_VIEW", name: "Consultar a equipe", group: "Equipe" },
   {
     code: "TEAM_MANAGE",
     name: "Convidar e gerenciar membros",
     group: "Equipe",
-    managerOnly: true,
+    administratorOnly: true,
   },
   {
     code: "ROLES_MANAGE",
     name: "Gerenciar e atribuir cargos",
     group: "Equipe",
-    managerOnly: true,
+    administratorOnly: true,
   },
 ] as const;
 export type AdminPermission = (typeof adminPermissions)[number]["code"];
 export interface AdminAccess {
   roleId: string | null;
   roleName: string;
-  management: boolean;
+  fullAccess: boolean;
   permissions: AdminPermission[];
 }
 export function can(

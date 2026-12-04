@@ -210,6 +210,10 @@ export function Dashboard({
 
   const admin = user.role === "ADMIN";
   const access = (data?.user ?? user).adminAccess;
+  const operationalOverview =
+    can(access, "SERVERS_VIEW") &&
+    can(access, "CLIENTS_VIEW") &&
+    can(access, "ACTIVITY_VIEW");
   const allowed = (target: Page) =>
     !admin ||
     target === "overview" ||
@@ -494,10 +498,10 @@ export function Dashboard({
           )}
           {data && (
             <>
-              {page === "overview" && admin && access?.management && (
+              {page === "overview" && admin && operationalOverview && (
                 <AdminOverview data={data} onEdit={editClient} />
               )}
-              {page === "overview" && admin && !access?.management && (
+              {page === "overview" && admin && !operationalOverview && (
                 <section className="panel staff-overview">
                   <ShieldCheck size={30} />
                   <span className="eyebrow">SEU ACESSO</span>

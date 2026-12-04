@@ -360,7 +360,7 @@ export function createPortalApp(options: PortalOptions) {
         data: {
           ...identity,
           role: "ADMIN",
-          adminRoleId: "gerencia",
+          adminRoleId: "administrador",
           credential: { create: { passwordHash } },
           sessions: {
             create: { tokenHash: session.hash, expiresAt: session.expiresAt },

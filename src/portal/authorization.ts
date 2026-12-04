@@ -20,20 +20,20 @@ export async function accessFor(
     return {
       roleId: null,
       roleName: "Sem cargo",
-      management: false,
+      fullAccess: false,
       permissions: [],
     };
-  const management = role.code === "GERENCIA";
+  const fullAccess = role.code === "ADMINISTRADOR";
   return {
     roleId: role.id,
     roleName: role.name,
-    management,
-    permissions: management
+    fullAccess,
+    permissions: fullAccess
       ? adminPermissions.map((item) => item.code)
       : adminPermissions
           .filter(
             (item) =>
-              !("managerOnly" in item) &&
+              !("administratorOnly" in item) &&
               role.permissions.some(
                 (value) => value.permissionCode === item.code,
               ),
@@ -49,12 +49,12 @@ export async function portalUser(database: Database, user: User) {
       : {}),
   };
 }
-export async function requireManager(database: Database, userId: string) {
+export async function requireAdministrator(database: Database, userId: string) {
   const user = await database.user.findFirst({
     where: { id: userId, role: "ADMIN", active: true, removedAt: null },
   });
-  if (!user || !(await accessFor(database, user))?.management)
-    throw new HttpError(403, "Esta ação exige o cargo Gerência.");
+  if (!user || !(await accessFor(database, user))?.fullAccess)
+    throw new HttpError(403, "Esta ação exige o cargo Administrador.");
   return user;
 }
 export function authorizeAdmin(request: Request, access: AdminAccess) {

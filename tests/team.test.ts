@@ -100,7 +100,7 @@ before(async () => {
       name: "Marina Suporte",
       email: "marina@nimbo.test",
       role: "ADMIN",
-      adminRoleId: "gerencia",
+      adminRoleId: "administrador",
       credential: { create: { passwordHash: await hashPassword(password) } },
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
@@ -734,7 +734,7 @@ test("suspensões simultâneas preservam um administrador ativo e impedem ação
     data: {
       name: "Segundo administrador",
       role: "ADMIN",
-      adminRoleId: "gerencia",
+      adminRoleId: "administrador",
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
       },

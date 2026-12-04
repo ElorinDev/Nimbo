@@ -6,7 +6,7 @@ import {
 } from "../admin-permissions.js";
 import type { AdminPermission } from "../admin-permissions.js";
 import { HttpError, text } from "./auth.js";
-import { requireManager } from "./authorization.js";
+import { requireAdministrator } from "./authorization.js";
 
 function roleData(body: Record<string, unknown>) {
   const name = text(body.name),
@@ -16,8 +16,14 @@ function roleData(body: Record<string, unknown>) {
       400,
       "Informe um nome de 2 a 40 caracteres e descrição de até 200 caracteres.",
     );
-  if (name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() === "gerencia")
-    throw new HttpError(409, "O nome Gerência é reservado ao cargo protegido.");
+  if (
+    name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() ===
+    "administrador"
+  )
+    throw new HttpError(
+      409,
+      "O nome Administrador é reservado ao cargo protegido.",
+    );
   if (
     !Array.isArray(body.permissions) ||
     body.permissions.length > adminPermissions.length ||
@@ -25,13 +31,13 @@ function roleData(body: Record<string, unknown>) {
       (code) =>
         typeof code !== "string" ||
         !adminPermissions.some(
-          (item) => item.code === code && !("managerOnly" in item),
+          (item) => item.code === code && !("administratorOnly" in item),
         ),
     )
   )
     throw new HttpError(
       400,
-      "Selecione permissões válidas. A gestão da equipe e dos cargos é exclusiva da Gerência.",
+      "Selecione permissões válidas. Gerenciar a equipe, os cargos e instalar atualizações é exclusivo do Administrador.",
     );
   const permissions = new Set(body.permissions as AdminPermission[]);
   for (const code of permissions) {
@@ -46,15 +52,15 @@ export class AdminRoles {
     const input = roleData(body);
     return this.database.$transaction(
       async (tx) => {
-        await requireManager(tx, actorId);
+        await requireAdministrator(tx, actorId);
         const previous = id
           ? await tx.adminRole.findFirst({ where: { id, active: true } })
           : null;
         if (id && !previous) throw new HttpError(404, "Cargo não encontrado.");
-        if (previous?.code === "GERENCIA")
+        if (previous?.code === "ADMINISTRADOR")
           throw new HttpError(
             409,
-            "Gerência é um cargo protegido com acesso completo.",
+            "Administrador é um cargo protegido com acesso completo.",
           );
         const duplicate = await tx.adminRole.findUnique({
           where: { name: input.name },
@@ -97,13 +103,16 @@ export class AdminRoles {
   async remove(actorId: string, id: string) {
     await this.database.$transaction(
       async (tx) => {
-        await requireManager(tx, actorId);
+        await requireAdministrator(tx, actorId);
         const role = await tx.adminRole.findFirst({
           where: { id, active: true },
         });
         if (!role) throw new HttpError(404, "Cargo não encontrado.");
-        if (role.code === "GERENCIA")
-          throw new HttpError(409, "O cargo Gerência não pode ser excluído.");
+        if (role.code === "ADMINISTRADOR")
+          throw new HttpError(
+            409,
+            "O cargo Administrador não pode ser excluído.",
+          );
         const members = await tx.user.count({
           where: { adminRoleId: id, role: "ADMIN", removedAt: null },
         });
@@ -136,11 +145,11 @@ export class AdminRoles {
   async assign(actorId: string, userId: string, adminRoleId: string) {
     await this.database.$transaction(
       async (tx) => {
-        await requireManager(tx, actorId);
+        await requireAdministrator(tx, actorId);
         if (actorId === userId)
           throw new HttpError(
             409,
-            "Peça a outro gerente para alterar seu cargo.",
+            "Peça a outro Administrador para alterar seu cargo.",
           );
         const target = await tx.user.findFirst({
           where: { id: userId, role: "ADMIN", removedAt: null },
@@ -154,20 +163,20 @@ export class AdminRoles {
         if (target.adminRoleId === role.id) return;
         if (
           target.active &&
-          target.adminRole?.code === "GERENCIA" &&
-          role.code !== "GERENCIA" &&
+          target.adminRole?.code === "ADMINISTRADOR" &&
+          role.code !== "ADMINISTRADOR" &&
           (await tx.user.count({
             where: {
               role: "ADMIN",
               active: true,
               removedAt: null,
-              adminRole: { code: "GERENCIA", active: true },
+              adminRole: { code: "ADMINISTRADOR", active: true },
             },
           })) <= 1
         )
           throw new HttpError(
             409,
-            "É necessário manter pelo menos um membro ativo da Gerência.",
+            "É necessário manter pelo menos um Administrador ativo.",
           );
         await tx.user.update({ where: { id: userId }, data: { adminRoleId } });
         await tx.webSession.deleteMany({ where: { userId } });
@@ -189,11 +198,11 @@ export function registerRoleRoutes(app: Express, database: PrismaClient) {
     const user = response.locals.user as User | undefined;
     if (!user) throw new HttpError(401, "Entre na sua conta para continuar.");
     if (user.role !== "ADMIN")
-      throw new HttpError(403, "Esta ação exige o cargo Gerência.");
+      throw new HttpError(403, "Esta ação exige o cargo Administrador.");
     return user;
   };
   app.get("/api/admin-roles", async (_request, response) => {
-    await requireManager(database, actor(response).id);
+    await requireAdministrator(database, actor(response).id);
     const items = await database.adminRole.findMany({
       where: { active: true },
       include: {
@@ -209,9 +218,9 @@ export function registerRoleRoutes(app: Express, database: PrismaClient) {
         id: item.id,
         name: item.name,
         description: item.description,
-        protected: item.code === "GERENCIA",
+        protected: item.code === "ADMINISTRADOR",
         permissions:
-          item.code === "GERENCIA"
+          item.code === "ADMINISTRADOR"
             ? adminPermissions.map((p) => p.code)
             : item.permissions.map((p) => p.permissionCode),
         members: item._count.users,

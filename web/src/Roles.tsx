@@ -26,7 +26,7 @@ interface RoleData {
     code: AdminPermission;
     name: string;
     group: string;
-    managerOnly?: boolean;
+    administratorOnly?: boolean;
   }[];
 }
 export function Roles({ onChanged }: { onChanged: () => Promise<void> }) {
@@ -221,7 +221,7 @@ function RoleDialog({
       <div className="modal-heading">
         <h2 id="role-editor-title">
           {role?.protected
-            ? "Permissões da Gerência"
+            ? "Permissões do Administrador"
             : role
               ? "Editar cargo"
               : "Criar cargo"}
@@ -267,7 +267,8 @@ function RoleDialog({
         </label>
         <p className="field-help">
           Permissões de alteração incluem a consulta correspondente. Gerenciar a
-          equipe e os cargos é exclusivo da Gerência.
+          equipe, os cargos e instalar atualizações é exclusivo do
+          Administrador.
         </p>
         <div className="permission-groups">
           {[...new Set(catalog.map((item) => item.group))].map((group) => (
@@ -280,14 +281,18 @@ function RoleDialog({
                     <input
                       type="checkbox"
                       checked={selected.includes(item.code)}
-                      disabled={busy || role?.protected || item.managerOnly}
+                      disabled={
+                        busy || role?.protected || item.administratorOnly
+                      }
                       onChange={(event) =>
                         toggle(item.code, event.target.checked)
                       }
                     />
                     <span>
                       {item.name}
-                      {item.managerOnly && <small>Exclusivo da Gerência</small>}
+                      {item.administratorOnly && (
+                        <small>Exclusivo do Administrador</small>
+                      )}
                     </span>
                   </label>
                 ))}
