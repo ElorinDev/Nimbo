@@ -320,6 +320,7 @@ test("remoção administrativa preserva auditoria, revoga acesso e protege a pr�
       name: "Administrador temporário",
       email: "outro@nimbo.test",
       role: "ADMIN",
+      adminRoleId: "gerencia",
       credential: { create: { passwordHash } },
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
@@ -404,6 +405,7 @@ test("remoções simultâneas não eliminam todos os administradores ativos", as
     data: {
       name: "Segundo administrador",
       role: "ADMIN",
+      adminRoleId: "gerencia",
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
       },

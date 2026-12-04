@@ -2,6 +2,8 @@ import type { Express, Response, Request } from "express";
 import type { Prisma, User } from "../generated/prisma/client.js";
 import { HttpError } from "./auth.js";
 import type { AdminAccounts } from "./accounts.js";
+import { accessFor } from "./authorization.js";
+import { adminPermissions } from "../admin-permissions.js";
 
 function admin(response: Response) {
   const user = response.locals.user as User | undefined;
@@ -29,6 +31,8 @@ function filters(request: Request, statuses: string[], fallback: string) {
   return { page, q: q.trim(), status, pageSize: 12 };
 }
 const memberSelect = {
+  adminRoleId: true,
+  adminRole: { select: { name: true, code: true, active: true } },
   id: true,
   name: true,
   email: true,
@@ -42,8 +46,13 @@ const memberSelect = {
   },
 } satisfies Prisma.UserSelect;
 function member(row: Prisma.UserGetPayload<{ select: typeof memberSelect }>) {
-  const { auditEvents, ...identity } = row;
-  return { ...identity, lastLoginAt: auditEvents[0]?.createdAt ?? null };
+  const { auditEvents, adminRole, ...identity } = row;
+  return {
+    ...identity,
+    adminRoleName: adminRole?.name ?? "Sem cargo",
+    management: Boolean(adminRole?.active && adminRole.code === "GERENCIA"),
+    lastLoginAt: auditEvents[0]?.createdAt ?? null,
+  };
 }
 const requestSelect = {
   id: true,
@@ -105,6 +114,19 @@ export function registerTeamRoutes(app: Express, accounts: AdminAccounts) {
     ]);
     response.json({
       currentUserId: actor.id,
+      managementCount: admins.filter(
+        (item) =>
+          item.active &&
+          item.adminRole?.active &&
+          item.adminRole.code === "GERENCIA",
+      ).length,
+      assignableRoles: (await accessFor(database, actor))?.management
+        ? await database.adminRole.findMany({
+            where: { active: true },
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          })
+        : [],
       summary: counts,
       admins: admins.map(member),
       mailReady: accounts.mailer.ready,
@@ -181,6 +203,8 @@ export function registerTeamRoutes(app: Express, accounts: AdminAccounts) {
       database.adminInvite.findMany({
         where,
         select: {
+          adminRoleId: true,
+          adminRole: { select: { name: true } },
           issuedAt: true,
           expiresAt: true,
           usedAt: true,
@@ -194,8 +218,9 @@ export function registerTeamRoutes(app: Express, accounts: AdminAccounts) {
       database.adminInvite.count({ where }),
     ]);
     response.json({
-      items: items.map(({ request: row, ...invite }) => ({
+      items: items.map(({ request: row, adminRole, ...invite }) => ({
         ...requestData(row),
+        adminRoleName: adminRole?.name ?? "Sem cargo",
         ...invite,
         inviteStatus: invite.usedAt
           ? "used"
@@ -211,36 +236,38 @@ export function registerTeamRoutes(app: Express, accounts: AdminAccounts) {
     });
   });
   app.get("/api/admin-access/accounts/:id", async (request, response) => {
-    admin(response);
+    const actor = admin(response);
     const target = await database.user.findFirst({
       where: { id: String(request.params.id), role: "ADMIN", removedAt: null },
       select: memberSelect,
     });
     if (!target)
       throw new HttpError(404, "Conta administrativa não encontrada.");
-    const events = await database.auditEvent.findMany({
-      where: { userId: target.id },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 10,
-      select: {
-        id: true,
-        action: true,
-        detail: true,
-        createdAt: true,
-        guildId: true,
-        guild: { select: { profile: { select: { name: true } } } },
-      },
+    const reader = await accessFor(database, actor);
+    const events = !reader?.permissions.includes("ACTIVITY_VIEW")
+      ? []
+      : await database.auditEvent.findMany({
+          where: { userId: target.id },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 10,
+          select: {
+            id: true,
+            action: true,
+            detail: true,
+            createdAt: true,
+            guildId: true,
+            guild: { select: { profile: { select: { name: true } } } },
+          },
+        });
+    const access = await accessFor(database, {
+      role: "ADMIN",
+      adminRoleId: target.adminRoleId,
     });
     response.json({
       ...member(target),
-      permissions: [
-        "Consultar servidores clientes",
-        "Gerenciar clientes",
-        "Gerenciar planos e cobranças",
-        "Gerenciar a equipe administrativa",
-        "Consultar atividades",
-        "Instalar atualizações",
-      ],
+      permissions: adminPermissions
+        .filter((item) => access?.permissions.includes(item.code))
+        .map((item) => item.name),
       events: events.map(({ guild, ...event }) => ({
         ...event,
         author: target.name,

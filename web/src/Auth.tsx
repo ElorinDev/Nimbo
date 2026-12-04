@@ -66,7 +66,11 @@ export function Auth({
     discordReady: false,
     recoveryReady: false,
   });
-  const [invite, setInvite] = useState<{ name: string; email: string }>();
+  const [invite, setInvite] = useState<{
+    name: string;
+    email: string;
+    adminRoleName?: string;
+  }>();
   const bootstrap = setup && admin && mode === "login";
   useEffect(() => {
     void api<typeof options>("/auth/options")
@@ -333,6 +337,11 @@ export function Auth({
                 onSubmit={(event) => void submit(event)}
                 key={`${mode}-${Boolean(invite)}`}
               >
+                {mode === "register" && invite?.adminRoleName && (
+                  <p className="info-note">
+                    Cargo do convite: <strong>{invite.adminRoleName}</strong>
+                  </p>
+                )}
                 {(bootstrap ||
                   mode === "request" ||
                   (mode === "register" && invite)) && (

@@ -1156,6 +1156,158 @@ legend {
   gap: 22px;
   min-width: 0;
 }
+.staff-overview {
+  padding: 30px;
+  display: grid;
+  gap: 18px;
+}
+.staff-overview h2,
+.staff-overview p {
+  margin: 0;
+}
+.staff-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.team-member-role {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #34718b;
+}
+.roles-page {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+.roles-page > .section-heading p {
+  color: #687f99;
+  font-size: 14px;
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.role-card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.role-card-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex-wrap: wrap;
+}
+.role-card-title > div {
+  flex: 1;
+  min-width: 100px;
+}
+.role-card-title h3 {
+  font-size: 18px;
+  margin: 0 0 7px;
+  overflow-wrap: anywhere;
+}
+.role-card-title small {
+  font-size: 13px;
+  color: #6d8198;
+}
+.role-card > p {
+  margin: 0;
+  color: #647b94;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.role-permission-count {
+  font-size: 14px;
+  color: #285f7b;
+  margin-top: auto;
+}
+.role-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.modal.role-editor {
+  width: min(800px, calc(100vw - 32px));
+}
+.permission-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.permission-groups fieldset {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #dde7f0;
+  border-radius: 10px;
+}
+.permission-groups legend {
+  padding: 0 7px;
+  color: #365b76;
+  font-size: 14px;
+  font-weight: 600;
+}
+.permission-groups .permission-option {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: #4d657d;
+  line-height: 1.6;
+}
+.permission-option > input {
+  width: 17px;
+  height: 17px;
+  margin: 3px 0 0;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: #099ec4;
+}
+.permission-option small {
+  display: block;
+  color: #8291a5;
+  font-size: 12px;
+}
+.team-role-assignment {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  padding: 20px 0;
+  border-bottom: 1px solid #e3ebf3;
+}
+.team-role-assignment > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .role-cards,
+  .permission-groups,
+  .team-role-assignment {
+    grid-template-columns: 1fr;
+  }
+  .roles-page > .section-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .team-tabs {
+    overflow-x: auto;
+  }
+  .team-tabs button {
+    flex-shrink: 0;
+  }
+}
 .team-intro {
   display: flex;
   align-items: center;

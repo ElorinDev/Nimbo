@@ -104,8 +104,7 @@ export function Members({
           <div>
             <h2>Membros da equipe</h2>
             <p>
-              {rows.length} de {data.admins.length} administradores · acesso
-              global
+              {rows.length} de {data.admins.length} membros · cargos e acessos
             </p>
           </div>
         </div>
@@ -134,6 +133,9 @@ export function Members({
                           <div>
                             <strong>{item.name}</strong>
                             <small>{item.email ?? "Email não informado"}</small>
+                            <span className="team-member-role">
+                              {item.adminRoleName}
+                            </span>
                             {item.id === data.currentUserId && (
                               <span className="team-self">Sua conta</span>
                             )}
@@ -237,7 +239,9 @@ function useRecords<T>(
 export function Requests({
   revision,
   onAction,
+  manage = true,
 }: {
+  manage?: boolean;
   revision: number;
   onAction: (action: TeamAction) => void;
 }) {
@@ -333,7 +337,7 @@ export function Requests({
                       {item.reviewedBy && <small>Por {item.reviewedBy}</small>}
                     </td>
                     <td>
-                      {item.status === "PENDING" ? (
+                      {item.status === "PENDING" && manage ? (
                         <div className="billing-row-actions">
                           <button
                             className="button primary small"
@@ -355,7 +359,11 @@ export function Requests({
                           </button>
                         </div>
                       ) : (
-                        <span className="muted">Revisada</span>
+                        <span className="muted">
+                          {item.status === "PENDING"
+                            ? "Somente consulta"
+                            : "Revisada"}
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -381,7 +389,9 @@ export function Invites({
   onAction,
   freshInvite,
   onCopy,
+  manage = true,
 }: {
+  manage?: boolean;
   revision: number;
   onAction: (action: TeamAction) => void;
   freshInvite: IssuedTeamInvite | undefined;
@@ -458,6 +468,9 @@ export function Invites({
                     <td>
                       <strong>{item.name}</strong>
                       <small>{item.email}</small>
+                      <span className="team-member-role">
+                        {item.adminRoleName}
+                      </span>
                       {item.reviewedBy && (
                         <small>Revisão: {item.reviewedBy}</small>
                       )}
@@ -498,7 +511,8 @@ export function Invites({
                               Copiar
                             </button>
                           )}
-                        {item.status === "APPROVED" &&
+                        {manage &&
+                          item.status === "APPROVED" &&
                           item.inviteStatus !== "used" && (
                             <button
                               className="button secondary small"
@@ -510,17 +524,18 @@ export function Invites({
                               Renovar
                             </button>
                           )}
-                        {["active", "expired"].includes(item.inviteStatus) && (
-                          <button
-                            className="button danger-secondary small"
-                            onClick={() =>
-                              onAction({ kind: "revoke", ...item })
-                            }
-                          >
-                            <Ban size={15} />
-                            Revogar
-                          </button>
-                        )}
+                        {manage &&
+                          ["active", "expired"].includes(item.inviteStatus) && (
+                            <button
+                              className="button danger-secondary small"
+                              onClick={() =>
+                                onAction({ kind: "revoke", ...item })
+                              }
+                            >
+                              <Ban size={15} />
+                              Revogar
+                            </button>
+                          )}
                         {item.inviteStatus === "used" && (
                           <span className="muted">Cadastro concluído</span>
                         )}

@@ -354,7 +354,9 @@ export function AdminServers({
 export function AdminClients({
   data,
   onEdit,
+  canEdit = true,
 }: {
+  canEdit?: boolean;
   data: Overview;
   onEdit: (client: Customer) => void;
 }) {
@@ -425,11 +427,11 @@ export function AdminClients({
                   </span>
                   <button
                     className="button secondary small"
-                    aria-label={`Editar cliente ${client.name}`}
+                    aria-label={`${canEdit ? "Editar cliente" : "Detalhes do cliente"} ${client.name}`}
                     onClick={() => onEdit(client)}
                   >
                     <Pencil size={15} />
-                    Detalhes e edição
+                    {canEdit ? "Detalhes e edição" : "Detalhes"}
                   </button>
                 </header>
                 <div className="customer-data">

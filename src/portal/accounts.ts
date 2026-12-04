@@ -9,6 +9,7 @@ import {
   validatePassword,
 } from "./auth.js";
 import type { PortalMailer } from "./mail.js";
+import { requireManager } from "./authorization.js";
 
 export class AdminAccounts {
   private pendingMail = new Set<Promise<void>>();
@@ -31,17 +32,22 @@ export class AdminAccounts {
         update: {},
       });
   }
-  async invite(admin: User, requestId: string) {
-    return this.issueInvite(admin, { requestId });
+  async invite(admin: User, requestId: string, adminRoleId?: string) {
+    return this.issueInvite(admin, { requestId }, adminRoleId);
   }
   async inviteDirect(admin: User, body: Record<string, unknown>) {
-    return this.issueInvite(admin, { identity: validateIdentity(body) });
+    return this.issueInvite(
+      admin,
+      { identity: validateIdentity(body) },
+      typeof body.adminRoleId === "string" ? body.adminRoleId : undefined,
+    );
   }
   private async issueInvite(
     admin: User,
     target:
       | { requestId: string }
       | { identity: ReturnType<typeof validateIdentity> },
+    requestedRoleId?: string,
   ) {
     const token = randomBytes(32).toString("hex"),
       expiresAt = new Date(Date.now() + 48 * 3600000);
@@ -84,6 +90,17 @@ export class AdminAccounts {
         throw new HttpError(404, "Solicitação não disponível.");
       if (await tx.user.findUnique({ where: { email: row.email } }))
         throw new HttpError(409, "Este email já possui uma conta no portal.");
+      const previousInvite = await tx.adminInvite.findUnique({
+        where: { requestId: row.id },
+        select: { adminRoleId: true },
+      });
+      const adminRoleId =
+        requestedRoleId ?? previousInvite?.adminRoleId ?? "suporte";
+      const assignedRole = await tx.adminRole.findFirst({
+        where: { id: adminRoleId, active: true },
+      });
+      if (!assignedRole)
+        throw new HttpError(400, "Selecione um cargo ativo para o convite.");
       await tx.adminAccessRequest.update({
         where: { id: row.id },
         data: {
@@ -99,6 +116,7 @@ export class AdminAccounts {
           requestId: row.id,
           expiresAt,
           issuedAt: new Date(),
+          adminRoleId,
         },
         update: {
           tokenHash: tokenHash(token),
@@ -106,16 +124,17 @@ export class AdminAccounts {
           issuedAt: new Date(),
           usedAt: null,
           revokedAt: null,
+          adminRoleId,
         },
       });
       await tx.auditEvent.create({
         data: {
           userId: admin.id,
           action: "ADMIN_INVITED",
-          detail: `Convite administrativo emitido para ${row.name} (${row.email}).`,
+          detail: `Convite administrativo emitido para ${row.name} (${row.email}), cargo ${assignedRole.name}.`,
         },
       });
-      return row;
+      return { ...row, adminRoleId, adminRoleName: assignedRole.name };
     });
     const url = `${this.origin}/administracao#cadastro?token=${token}`;
     let emailSent = false;
@@ -137,6 +156,8 @@ export class AdminAccounts {
       requestId: request.id,
       name: request.name,
       email: request.email,
+      adminRoleId: request.adminRoleId,
+      adminRoleName: request.adminRoleName,
       url,
       emailSent,
       expiresAt: expiresAt.toISOString(),
@@ -147,10 +168,11 @@ export class AdminAccounts {
       throw new HttpError(400, "Convite inválido ou expirado.");
     const invite = await this.database.adminInvite.findUnique({
       where: { tokenHash: tokenHash(token) },
-      include: { request: true },
+      include: { request: true, adminRole: true },
     });
     if (
       !invite ||
+      !invite.adminRole?.active ||
       invite.usedAt ||
       invite.revokedAt ||
       invite.expiresAt <= new Date() ||
@@ -168,6 +190,13 @@ export class AdminAccounts {
     });
     const passwordHash = await hashPassword(validatePassword(body.password));
     await this.database.$transaction(async (tx) => {
+      if (
+        !invite.adminRoleId ||
+        !(await tx.adminRole.findFirst({
+          where: { id: invite.adminRoleId, active: true },
+        }))
+      )
+        throw new HttpError(400, "O cargo deste convite não está disponível.");
       const claimed = await tx.adminInvite.updateMany({
         where: {
           tokenHash: tokenHash(token),
@@ -184,6 +213,7 @@ export class AdminAccounts {
         data: {
           ...identity,
           role: "ADMIN",
+          adminRoleId: invite.adminRoleId,
           credential: { create: { passwordHash } },
         },
       });
@@ -366,15 +396,7 @@ export class AdminAccounts {
     tx: import("../generated/prisma/client.js").Prisma.TransactionClient,
     actorId: string,
   ) {
-    const actor = await tx.user.findFirst({
-      where: { id: actorId, role: "ADMIN", active: true, removedAt: null },
-    });
-    if (!actor)
-      throw new HttpError(
-        403,
-        "Seu acesso administrativo não está mais disponível.",
-      );
-    return actor;
+    return requireManager(tx, actorId);
   }
   private async changeAccess(
     actorId: string,
@@ -391,19 +413,26 @@ export class AdminAccounts {
         await this.requireActiveAdmin(tx, actorId);
         const target = await tx.user.findFirst({
           where: { id: targetId, role: "ADMIN", removedAt: null },
+          include: { adminRole: true },
         });
         if (!target)
           throw new HttpError(404, "Conta administrativa não encontrada.");
         if (
           action !== "reactivate" &&
           target.active &&
+          target.adminRole?.code === "GERENCIA" &&
           (await tx.user.count({
-            where: { role: "ADMIN", active: true, removedAt: null },
+            where: {
+              role: "ADMIN",
+              active: true,
+              removedAt: null,
+              adminRole: { code: "GERENCIA", active: true },
+            },
           })) <= 1
         )
           throw new HttpError(
             409,
-            "É necessário manter pelo menos um administrador ativo.",
+            "É necessário manter pelo menos um membro ativo da Gerência.",
           );
         if (action !== "remove" && target.active === (action === "reactivate"))
           throw new HttpError(

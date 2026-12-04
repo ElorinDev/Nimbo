@@ -28,6 +28,7 @@ import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
 import { ActivityPage, RecentActivity } from "./Activity";
 import { AdminAccess } from "./AdminAccess";
 import { useTeamSummary } from "./team";
+import { can } from "../../src/admin-permissions";
 import { DiscordConnection } from "./DiscordConnection";
 import { Billing } from "./Billing";
 import { AccountForm, ClientDialog, SettingsForm } from "./forms";
@@ -208,8 +209,22 @@ export function Dashboard({
   }, [toast]);
 
   const admin = user.role === "ADMIN";
-  const updates = useUpdates(admin);
-  const team = useTeamSummary(admin);
+  const access = (data?.user ?? user).adminAccess;
+  const allowed = (target: Page) =>
+    !admin ||
+    target === "overview" ||
+    target === "account" ||
+    (target === "servers" && can(access, "SERVERS_VIEW")) ||
+    (target === "clients" && can(access, "CLIENTS_VIEW")) ||
+    (target === "billing" && can(access, "BILLING_VIEW")) ||
+    (target === "activity" && can(access, "ACTIVITY_VIEW")) ||
+    (target === "team" && can(access, "TEAM_VIEW")) ||
+    (target === "updates" && can(access, "UPDATES_VIEW"));
+  const updates = useUpdates(admin && can(access, "UPDATES_VIEW"));
+  const team = useTeamSummary(admin && can(access, "TEAM_VIEW"));
+  useEffect(() => {
+    if (admin && !allowed(page)) window.location.hash = "overview";
+  }, [admin, page, access]);
   useEffect(() => {
     if (!admin && page === "updates") window.location.hash = "overview";
   }, [admin, page]);
@@ -280,12 +295,19 @@ export function Dashboard({
           </span>
           <div>
             <strong>{admin ? "Administração" : "Área do cliente"}</strong>
-            <span>Portal de gerenciamento</span>
+            <span>
+              {admin
+                ? (access?.roleName ?? "Sem cargo")
+                : "Portal de gerenciamento"}
+            </span>
           </div>
         </div>
         <nav aria-label="Navegação principal">
           {mainNavigation
-            .filter((item) => !admin || item.page !== "commands")
+            .filter(
+              (item) =>
+                (!admin || item.page !== "commands") && allowed(item.page),
+            )
             .map((item) => (
               <a
                 key={item.page}
@@ -307,52 +329,44 @@ export function Dashboard({
           {admin ? (
             <>
               <span className="nav-label">ADMINISTRAÇÃO</span>
-              <a
-                href="#clients"
-                className={page === "clients" ? "active" : ""}
-                aria-current={page === "clients" ? "page" : undefined}
-              >
-                <Users size={19} />
-                Clientes
-              </a>
-              <a
-                href="#team"
-                className={page === "team" ? "active" : ""}
-                aria-current={page === "team" ? "page" : undefined}
-              >
-                <ShieldCheck size={19} />
-                Equipe
-                {Boolean(team?.pending) && (
-                  <span
-                    className="nav-count team-nav-count"
-                    aria-label={`${team!.pending} ${team!.pending === 1 ? "solicitação pendente" : "solicitações pendentes"}`}
+              {(
+                [
+                  { page: "clients", label: "Clientes", icon: Users },
+                  { page: "team", label: "Equipe", icon: ShieldCheck },
+                  { page: "activity", label: "Atividades", icon: Activity },
+                  {
+                    page: "updates",
+                    label: "Atualizações",
+                    icon: ArrowDownToLine,
+                  },
+                ] as const
+              )
+                .filter((item) => allowed(item.page))
+                .map((item) => (
+                  <a
+                    key={item.page}
+                    href={`#${item.page}`}
+                    className={page === item.page ? "active" : ""}
+                    aria-current={page === item.page ? "page" : undefined}
                   >
-                    {team!.pending}
-                  </span>
-                )}
-              </a>
-              <a
-                href="#activity"
-                className={page === "activity" ? "active" : ""}
-                aria-current={page === "activity" ? "page" : undefined}
-              >
-                <Activity size={19} />
-                Atividades
-              </a>
-              <a
-                href="#updates"
-                className={page === "updates" ? "active" : ""}
-                aria-current={page === "updates" ? "page" : undefined}
-              >
-                <ArrowDownToLine size={19} />
-                Atualizações
-                {updates.status?.available && (
-                  <span
-                    className="update-dot"
-                    aria-label="Nova versão disponível"
-                  />
-                )}
-              </a>
+                    <item.icon size={19} />
+                    {item.label}
+                    {item.page === "team" && Boolean(team?.pending) && (
+                      <span
+                        className="nav-count team-nav-count"
+                        aria-label={`${team!.pending} solicitações pendentes`}
+                      >
+                        {team!.pending}
+                      </span>
+                    )}
+                    {item.page === "updates" && updates.status?.available && (
+                      <span
+                        className="update-dot"
+                        aria-label="Nova versão disponível"
+                      />
+                    )}
+                  </a>
+                ))}
             </>
           ) : (
             <a href="#activity" className={page === "activity" ? "active" : ""}>
@@ -447,7 +461,7 @@ export function Dashboard({
                   <span>Atualizar</span>
                 </button>
               )}
-              {page === "clients" && admin && (
+              {page === "clients" && admin && can(access, "CLIENTS_CREATE") && (
                 <button
                   className="button primary"
                   onClick={() => {
@@ -461,10 +475,12 @@ export function Dashboard({
               )}
             </div>
           </div>
-          {admin && page !== "updates" && (
+          {admin && can(access, "UPDATES_VIEW") && page !== "updates" && (
             <UpdateNotice status={updates.status} />
           )}
-          {admin && page === "updates" && <Updates state={updates} />}
+          {admin && allowed(page) && page === "updates" && (
+            <Updates state={updates} canApply={can(access, "UPDATES_APPLY")} />
+          )}
           {error && page !== "updates" && (
             <div className="form-error" role="alert">
               {error}
@@ -478,8 +494,40 @@ export function Dashboard({
           )}
           {data && (
             <>
-              {page === "overview" && admin && (
+              {page === "overview" && admin && access?.management && (
                 <AdminOverview data={data} onEdit={editClient} />
+              )}
+              {page === "overview" && admin && !access?.management && (
+                <section className="panel staff-overview">
+                  <ShieldCheck size={30} />
+                  <span className="eyebrow">SEU ACESSO</span>
+                  <h2>{access?.roleName ?? "Sem cargo"}</h2>
+                  <p>
+                    Seu painel mostra as áreas disponíveis para a sua função.
+                  </p>
+                  <div className="staff-shortcuts">
+                    {(
+                      [
+                        "servers",
+                        "clients",
+                        "billing",
+                        "team",
+                        "activity",
+                        "updates",
+                      ] as const
+                    )
+                      .filter(allowed)
+                      .map((target) => (
+                        <a
+                          className="button secondary"
+                          key={target}
+                          href={`#${target}`}
+                        >
+                          {pageNames[target]}
+                        </a>
+                      ))}
+                  </div>
+                </section>
               )}
               {page === "overview" && !admin && (
                 <>
@@ -782,7 +830,13 @@ export function Dashboard({
                   </section>
                 ))}
               {page === "clients" && admin && (
-                <AdminClients data={data} onEdit={editClient} />
+                <AdminClients
+                  data={data}
+                  onEdit={editClient}
+                  canEdit={
+                    can(access, "CLIENTS_EDIT") || can(access, "CLIENTS_ACCESS")
+                  }
+                />
               )}
               {page === "clients" && !admin && (
                 <section className="panel empty-state">
@@ -794,7 +848,9 @@ export function Dashboard({
                   </a>
                 </section>
               )}
-              {page === "team" && admin && <AdminAccess />}
+              {page === "team" && admin && allowed(page) && access && (
+                <AdminAccess access={access} />
+              )}
               {page === "billing" && (
                 <Billing overview={data} onChanged={refresh} />
               )}
@@ -823,6 +879,8 @@ export function Dashboard({
         <ClientDialog
           client={editingClient}
           guilds={data.guilds}
+          canEdit={!editingClient || can(access, "CLIENTS_EDIT")}
+          canAccess={!editingClient || can(access, "CLIENTS_ACCESS")}
           onClose={() => setShowClient(false)}
           onSaved={() =>
             saved(editingClient ? "Cliente atualizado." : "Cliente cadastrado.")
