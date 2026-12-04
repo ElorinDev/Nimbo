@@ -35,6 +35,7 @@ export class AdminAccounts {
     const token = randomBytes(32).toString("hex"),
       expiresAt = new Date(Date.now() + 48 * 3600000);
     const request = await this.database.$transaction(async (tx) => {
+      await this.requireActiveAdmin(tx, admin.id);
       const row = await tx.adminAccessRequest.findUnique({
         where: { id: requestId },
       });
@@ -52,14 +53,25 @@ export class AdminAccounts {
       });
       await tx.adminInvite.upsert({
         where: { requestId: row.id },
-        create: { tokenHash: tokenHash(token), requestId: row.id, expiresAt },
-        update: { tokenHash: tokenHash(token), expiresAt },
+        create: {
+          tokenHash: tokenHash(token),
+          requestId: row.id,
+          expiresAt,
+          issuedAt: new Date(),
+        },
+        update: {
+          tokenHash: tokenHash(token),
+          expiresAt,
+          issuedAt: new Date(),
+          usedAt: null,
+          revokedAt: null,
+        },
       });
       await tx.auditEvent.create({
         data: {
           userId: admin.id,
           action: "ADMIN_INVITED",
-          detail: "Solicitação administrativa aprovada e convite emitido.",
+          detail: `Convite administrativo emitido para ${row.name} (${row.email}).`,
         },
       });
       return row;
@@ -80,7 +92,14 @@ export class AdminAccounts {
         );
       }
     }
-    return { url, emailSent, expiresAt: expiresAt.toISOString() };
+    return {
+      requestId,
+      name: request.name,
+      email: request.email,
+      url,
+      emailSent,
+      expiresAt: expiresAt.toISOString(),
+    };
   }
   async preview(token: string) {
     if (!/^[a-f0-9]{64}$/u.test(token))
@@ -91,6 +110,8 @@ export class AdminAccounts {
     });
     if (
       !invite ||
+      invite.usedAt ||
+      invite.revokedAt ||
       invite.expiresAt <= new Date() ||
       invite.request.status !== "APPROVED"
     )
@@ -106,12 +127,15 @@ export class AdminAccounts {
     });
     const passwordHash = await hashPassword(validatePassword(body.password));
     await this.database.$transaction(async (tx) => {
-      const claimed = await tx.adminInvite.deleteMany({
+      const claimed = await tx.adminInvite.updateMany({
         where: {
           tokenHash: tokenHash(token),
           expiresAt: { gt: new Date() },
+          usedAt: null,
+          revokedAt: null,
           request: { status: "APPROVED" },
         },
+        data: { usedAt: new Date() },
       });
       if (!claimed.count)
         throw new HttpError(400, "Convite inválido ou já utilizado.");
@@ -137,10 +161,14 @@ export class AdminAccounts {
   }
   async reject(admin: User, id: string) {
     await this.database.$transaction(async (tx) => {
+      await this.requireActiveAdmin(tx, admin.id);
       const row = await tx.adminAccessRequest.findUnique({ where: { id } });
       if (!row || row.status === "REGISTERED")
         throw new HttpError(404, "Solicitação não disponível.");
-      await tx.adminInvite.deleteMany({ where: { requestId: id } });
+      await tx.adminInvite.updateMany({
+        where: { requestId: id, usedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       await tx.adminAccessRequest.update({
         where: { id },
         data: {
@@ -154,6 +182,36 @@ export class AdminAccounts {
           userId: admin.id,
           action: "ADMIN_REQUEST_DECLINED",
           detail: "Solicitação de acesso administrativo recusada.",
+        },
+      });
+    });
+  }
+  async revoke(admin: User, requestId: string) {
+    await this.database.$transaction(async (tx) => {
+      await this.requireActiveAdmin(tx, admin.id);
+      const request = await tx.adminAccessRequest.findUnique({
+        where: { id: requestId },
+        select: { name: true, email: true },
+      });
+      const changed = await tx.adminInvite.updateMany({
+        where: {
+          requestId,
+          usedAt: null,
+          revokedAt: null,
+          request: { status: "APPROVED" },
+        },
+        data: { revokedAt: new Date() },
+      });
+      if (!changed.count)
+        throw new HttpError(
+          409,
+          "Este convite não pode mais ser revogado. Atualize a lista.",
+        );
+      await tx.auditEvent.create({
+        data: {
+          userId: admin.id,
+          action: "ADMIN_INVITE_REVOKED",
+          detail: `Convite administrativo revogado para ${request ? `${request.name} (${request.email})` : requestId}.`,
         },
       });
     });
@@ -254,27 +312,49 @@ export class AdminAccounts {
     await Promise.allSettled([...this.pendingMail]);
   }
   async remove(actorId: string, targetId: string) {
+    await this.changeAccess(actorId, targetId, "remove");
+  }
+  async setActive(actorId: string, targetId: string, active: boolean) {
+    await this.changeAccess(
+      actorId,
+      targetId,
+      active ? "reactivate" : "suspend",
+    );
+  }
+  private async requireActiveAdmin(
+    tx: import("../generated/prisma/client.js").Prisma.TransactionClient,
+    actorId: string,
+  ) {
+    const actor = await tx.user.findFirst({
+      where: { id: actorId, role: "ADMIN", active: true, removedAt: null },
+    });
+    if (!actor)
+      throw new HttpError(
+        403,
+        "Seu acesso administrativo não está mais disponível.",
+      );
+    return actor;
+  }
+  private async changeAccess(
+    actorId: string,
+    targetId: string,
+    action: "remove" | "suspend" | "reactivate",
+  ) {
     if (actorId === targetId)
       throw new HttpError(
         409,
-        "Você não pode remover a própria conta administrativa.",
+        "Você não pode suspender ou remover a própria conta administrativa.",
       );
     await this.database.$transaction(
       async (tx) => {
-        const actor = await tx.user.findFirst({
-          where: { id: actorId, role: "ADMIN", active: true, removedAt: null },
-        });
-        if (!actor)
-          throw new HttpError(
-            403,
-            "Seu acesso administrativo não está mais disponível.",
-          );
+        await this.requireActiveAdmin(tx, actorId);
         const target = await tx.user.findFirst({
           where: { id: targetId, role: "ADMIN", removedAt: null },
         });
         if (!target)
           throw new HttpError(404, "Conta administrativa não encontrada.");
         if (
+          action !== "reactivate" &&
           target.active &&
           (await tx.user.count({
             where: { role: "ADMIN", active: true, removedAt: null },
@@ -284,18 +364,36 @@ export class AdminAccounts {
             409,
             "É necessário manter pelo menos um administrador ativo.",
           );
+        if (action !== "remove" && target.active === (action === "reactivate"))
+          throw new HttpError(
+            409,
+            "A conta já está nesta situação. Atualize a lista.",
+          );
         await tx.user.update({
           where: { id: targetId },
-          data: { active: false, removedAt: new Date() },
+          data:
+            action === "remove"
+              ? { active: false, removedAt: new Date() }
+              : { active: action === "reactivate" },
         });
-        await tx.webSession.deleteMany({ where: { userId: targetId } });
-        await tx.passwordReset.deleteMany({ where: { userId: targetId } });
-        await tx.passwordCredential.deleteMany({ where: { userId: targetId } });
+        if (action !== "reactivate") {
+          await tx.webSession.deleteMany({ where: { userId: targetId } });
+          await tx.passwordReset.deleteMany({ where: { userId: targetId } });
+        }
+        if (action === "remove")
+          await tx.passwordCredential.deleteMany({
+            where: { userId: targetId },
+          });
         await tx.auditEvent.create({
           data: {
             userId: actorId,
-            action: "ADMIN_REMOVED",
-            detail: `Acesso administrativo de ${target.name} (${target.email ?? target.id}) removido. Histórico preservado.`,
+            action:
+              action === "remove"
+                ? "ADMIN_REMOVED"
+                : action === "suspend"
+                  ? "ADMIN_SUSPENDED"
+                  : "ADMIN_REACTIVATED",
+            detail: `Acesso administrativo de ${target.name} (${target.email ?? target.id}) ${action === "remove" ? "removido" : action === "suspend" ? "suspenso" : "reativado"}. Histórico preservado.`,
           },
         });
       },

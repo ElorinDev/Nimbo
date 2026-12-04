@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Check,
   Copy,
@@ -6,93 +7,153 @@ import {
   RefreshCw,
   ShieldCheck,
   X,
+  Users,
+  UserCheck,
+  UserX,
+  Inbox,
+  Mail,
+  Pause,
+  Play,
   Trash2,
 } from "lucide-react";
+import type {
+  IssuedTeamInvite,
+  TeamMemberDetail,
+  TeamOverview,
+} from "../../src/portal/team-contracts";
 import { api, errorMessage } from "./api";
+import { RecentActivity } from "./Activity";
+import { teamChanged } from "./team";
+import {
+  Members,
+  Requests,
+  Invites,
+  teamDate,
+  teamInitials,
+} from "./TeamRecords";
 
-type AccessData = {
-  currentUserId: string;
-  requests: {
-    id: string;
-    name: string;
-    email: string;
-    status: string;
-    createdAt: string;
-    invite: { expiresAt: string } | null;
-  }[];
-  admins: {
-    id: string;
-    name: string;
-    email: string | null;
-    active: boolean;
-    createdAt: string;
-  }[];
-  mailReady: boolean;
-};
-const statusNames: Record<string, string> = {
-  PENDING: "Aguardando aprovação",
-  APPROVED: "Convite aprovado",
-  REGISTERED: "Cadastro concluído",
-  DECLINED: "Recusado",
+type Tab = "members" | "requests" | "invites";
+export type TeamAction = {
+  kind:
+    | "approve"
+    | "reject"
+    | "renew"
+    | "revoke"
+    | "suspend"
+    | "reactivate"
+    | "remove";
+  id: string;
+  name: string;
+  email: string | null;
 };
 export function AdminAccess() {
-  const [data, setData] = useState<AccessData>(),
+  const [data, setData] = useState<TeamOverview>(),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(""),
-    [invite, setInvite] = useState<{
-      url: string;
-      emailSent: boolean;
-      expiresAt: string;
-    }>();
-  const [removing, setRemoving] = useState<AccessData["admins"][number]>();
-  async function remove() {
-    if (!removing) return;
-    setBusy(removing.id);
+  const [tab, setTab] = useState<Tab>("members"),
+    [revision, setRevision] = useState(0),
+    [loading, setLoading] = useState(false);
+  const [detail, setDetail] = useState<string>(),
+    [confirm, setConfirm] = useState<TeamAction>(),
+    [freshInvite, setFreshInvite] = useState<IssuedTeamInvite>();
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      await api(`/admin-access/accounts/${removing.id}`, "DELETE", {
-        confirm: true,
-      });
-      await load();
-      setRemoving(undefined);
-      setNotice(
-        `O acesso de ${removing.name} foi removido. O histórico foi preservado.`,
-      );
+      setData(await api<TeamOverview>("/admin-access"));
+      setError("");
     } finally {
-      setBusy("");
+      setLoading(false);
     }
-  }
-  async function load() {
-    setData(await api<AccessData>("/admin-access"));
-  }
+  }, []);
   useEffect(() => {
     void load().catch((failure) => setError(errorMessage(failure)));
-  }, []);
-  async function act(id: string, action: "approve" | "reject") {
-    setBusy(id);
+  }, [load]);
+  async function refresh() {
+    setRevision((value) => value + 1);
+    teamChanged();
+    await load();
+  }
+  async function execute(action: TeamAction) {
     setError("");
     setNotice("");
-    try {
-      const result = await api<{
-        url: string;
-        emailSent: boolean;
-        expiresAt: string;
-      }>(`/admin-access/${id}/${action}`, "POST");
-      setInvite(action === "approve" ? result : undefined);
-      await load();
-      setNotice(
-        action === "approve"
-          ? "Convite gerado. Compartilhe o link somente com a pessoa aprovada."
-          : "Solicitação recusada. Convites anteriores foram revogados.",
+    if (action.kind === "approve" || action.kind === "renew") {
+      setFreshInvite(
+        await api<IssuedTeamInvite>(
+          `/admin-access/${action.id}/approve`,
+          "POST",
+        ),
       );
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy("");
+      setNotice(
+        "Convite emitido. Compartilhe o link apenas com o destinatário indicado.",
+      );
+      setTab("invites");
+    } else if (action.kind === "reject" || action.kind === "revoke") {
+      await api(`/admin-access/${action.id}/${action.kind}`, "POST", {
+        confirm: true,
+      });
+      if (freshInvite?.requestId === action.id) setFreshInvite(undefined);
+      setNotice(
+        action.kind === "reject"
+          ? "Solicitação recusada."
+          : "Convite revogado. O link anterior não permite mais o cadastro.",
+      );
+    } else {
+      await api(
+        `/admin-access/accounts/${action.id}`,
+        action.kind === "remove" ? "DELETE" : "PATCH",
+        {
+          confirm: true,
+          ...(action.kind === "remove"
+            ? {}
+            : { active: action.kind === "reactivate" }),
+        },
+      );
+      setNotice(
+        action.kind === "remove"
+          ? "Acesso removido. O histórico foi preservado."
+          : action.kind === "suspend"
+            ? "Conta suspensa e sessões encerradas."
+            : "Conta reativada. A pessoa poderá entrar novamente.",
+      );
     }
+    setConfirm(undefined);
+    await refresh().catch(() =>
+      setError(
+        "Alteração concluída. Atualize a página para recarregar os dados da equipe.",
+      ),
+    );
   }
+  function copyInvite() {
+    if (freshInvite)
+      void navigator.clipboard
+        .writeText(freshInvite.url)
+        .then(() => setNotice("Convite copiado."))
+        .catch(() =>
+          setNotice("Selecione o campo Link do convite e copie-o manualmente."),
+        );
+  }
+  const tabs = [
+    {
+      id: "members" as const,
+      label: "Membros",
+      count: data?.admins.length ?? 0,
+      icon: Users,
+    },
+    {
+      id: "requests" as const,
+      label: "Solicitações",
+      count: data?.summary.pending ?? 0,
+      icon: Inbox,
+    },
+    {
+      id: "invites" as const,
+      label: "Convites",
+      count: data?.summary.openInvites ?? 0,
+      icon: Mail,
+    },
+  ];
   return (
-    <div className="access-page">
+    <div className="team-page">
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -107,7 +168,7 @@ export function AdminAccess() {
       {!data ? (
         <section className="panel empty-state">
           <LoaderCircle className="spin" />
-          <p>Carregando acessos administrativos…</p>
+          <p>Carregando a equipe administrativa…</p>
           <button
             className="button secondary"
             onClick={() =>
@@ -119,279 +180,485 @@ export function AdminAccess() {
         </section>
       ) : (
         <>
-          <aside className="info-note">
-            <ShieldCheck size={20} />
-            <p>
-              O cadastro público cria uma solicitação. Somente após sua
-              aprovação a pessoa recebe um convite para definir a senha e
-              acessar a administração.{" "}
-              {data.mailReady
-                ? "O convite também será enviado por email."
-                : "O envio de email ainda não está configurado. Você pode copiar o convite e compartilhá-lo diretamente."}
-            </p>
-          </aside>
-          {invite && (
-            <section className="panel invite-result">
+          <section className="team-intro panel">
+            <span className="management-symbol">
+              <ShieldCheck size={26} />
+            </span>
+            <div>
+              <span className="eyebrow">GESTÃO DE ACESSOS</span>
+              <h2>As pessoas que cuidam do Nimbo.</h2>
+              <p>
+                Organize a equipe, acompanhe solicitações e controle os convites
+                administrativos.
+              </p>
+            </div>
+            <button
+              className="button secondary"
+              disabled={loading}
+              onClick={() =>
+                void refresh().catch((failure) =>
+                  setError(errorMessage(failure)),
+                )
+              }
+            >
+              <RefreshCw size={16} className={loading ? "spin" : ""} />
+              Atualizar equipe
+            </button>
+          </section>
+          <div className="team-metrics">
+            {[
+              {
+                label: "Administradores ativos",
+                value: data.summary.active,
+                icon: UserCheck,
+                color: "green",
+              },
+              {
+                label: "Contas suspensas",
+                value: data.summary.suspended,
+                icon: UserX,
+                color: "muted",
+              },
+              {
+                label: "Solicitações pendentes",
+                value: data.summary.pending,
+                icon: Inbox,
+                color: "amber",
+              },
+              {
+                label: "Convites válidos",
+                value: data.summary.openInvites,
+                icon: Mail,
+                color: "blue",
+              },
+            ].map((item) => (
+              <article className="panel" key={item.label}>
+                <span className={`team-metric-icon ${item.color}`}>
+                  <item.icon size={20} />
+                </span>
+                <span>{item.label}</span>
+                <strong>{item.value.toLocaleString("pt-BR")}</strong>
+              </article>
+            ))}
+          </div>
+          {freshInvite && (
+            <section className="panel team-invite-result">
               <div className="section-heading">
-                <h2>Convite administrativo</h2>
+                <div>
+                  <span className="eyebrow">LINK PRIVADO</span>
+                  <h2>Convite para {freshInvite.name}</h2>
+                </div>
                 <button
                   className="icon-button"
                   aria-label="Ocultar convite"
-                  onClick={() => setInvite(undefined)}
+                  onClick={() => setFreshInvite(undefined)}
                 >
                   <X size={18} />
                 </button>
               </div>
               <p>
-                {invite.emailSent
-                  ? "Convite enviado por email."
-                  : "Envie este link à pessoa aprovada."}{" "}
-                Válido até {new Date(invite.expiresAt).toLocaleString("pt-BR")}.
+                {freshInvite.email} · Válido até{" "}
+                {teamDate(freshInvite.expiresAt)}.
               </p>
-              <label>
-                Link privado do convite
-                <input
-                  readOnly
-                  value={invite.url}
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </label>
-              <button
-                className="button secondary"
-                onClick={() =>
-                  void navigator.clipboard
-                    .writeText(invite.url)
-                    .then(() => setNotice("Convite copiado."))
-                    .catch(() =>
-                      setNotice("Selecione o link e copie-o manualmente."),
-                    )
-                }
-              >
-                <Copy size={16} />
-                Copiar convite
-              </button>
+              <p>
+                {freshInvite.emailSent
+                  ? "O convite também foi enviado por email."
+                  : "Copie o convite e envie diretamente ao destinatário."}
+              </p>
+              <div className="team-copy">
+                <label>
+                  Link do convite
+                  <input
+                    readOnly
+                    value={freshInvite.url}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </label>
+                <button className="button primary" onClick={copyInvite}>
+                  <Copy size={16} />
+                  Copiar link
+                </button>
+              </div>
+              <small>
+                O link fica disponível nesta tela durante a sessão atual da
+                página. Para obter outro depois, renove o convite; o link
+                anterior será invalidado.
+              </small>
             </section>
           )}
-          <section className="panel table-panel">
-            <div className="section-heading access-heading">
-              <div>
-                <h2>Solicitações de cadastro</h2>
-                <p>Até 100 solicitações recentes.</p>
-              </div>
+          <div
+            className="team-tabs"
+            role="tablist"
+            aria-label="Gestão da equipe"
+            onKeyDown={(event) => {
+              if (
+                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              const index = tabs.findIndex((item) => item.id === tab);
+              const next =
+                event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? tabs.length - 1
+                    : (index +
+                        (event.key === "ArrowRight" ? 1 : -1) +
+                        tabs.length) %
+                      tabs.length;
+              const nextTab = tabs[next]!.id;
+              setTab(nextTab);
+              document.getElementById(`team-tab-${nextTab}`)?.focus();
+            }}
+          >
+            {tabs.map((item) => (
               <button
-                className="button secondary"
-                onClick={() =>
-                  void load().catch((failure) =>
-                    setError(errorMessage(failure)),
-                  )
-                }
+                key={item.id}
+                id={`team-tab-${item.id}`}
+                role="tab"
+                aria-selected={tab === item.id}
+                aria-controls={`team-panel-${item.id}`}
+                tabIndex={tab === item.id ? 0 : -1}
+                onClick={() => setTab(item.id)}
               >
-                <RefreshCw size={16} />
-                Atualizar solicitações
+                <item.icon size={18} />
+                {item.label}
+                <span>{item.count}</span>
               </button>
-            </div>
-            {data.requests.length ? (
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Pessoa</th>
-                      <th>Situação</th>
-                      <th>Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.requests.map((request) => (
-                      <tr key={request.id}>
-                        <td>
-                          <strong>{request.name}</strong>
-                          <small className="billing-cell-note">
-                            {request.email}
-                          </small>
-                        </td>
-                        <td>
-                          <span
-                            className={`status-tag ${request.status === "REGISTERED" ? "green" : "neutral"}`}
-                          >
-                            {statusNames[request.status] ?? request.status}
-                          </span>
-                        </td>
-                        <td>
-                          {request.status !== "REGISTERED" && (
-                            <div className="billing-row-actions">
-                              <button
-                                className="button small primary"
-                                disabled={Boolean(busy)}
-                                onClick={() => void act(request.id, "approve")}
-                              >
-                                {busy === request.id && (
-                                  <LoaderCircle className="spin" size={15} />
-                                )}
-                                {request.status === "APPROVED"
-                                  ? "Gerar novo convite"
-                                  : "Aprovar cadastro"}
-                              </button>
-                              {request.status !== "DECLINED" && (
-                                <button
-                                  className="button small secondary"
-                                  disabled={Boolean(busy)}
-                                  onClick={() => void act(request.id, "reject")}
-                                >
-                                  Recusar
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="empty-inline">
-                <p>
-                  As solicitações enviadas pelo formulário Cadastre-se
-                  aparecerão aqui.
-                </p>
-              </div>
+            ))}
+          </div>
+          <section
+            id={`team-panel-${tab}`}
+            role="tabpanel"
+            aria-labelledby={`team-tab-${tab}`}
+            tabIndex={0}
+          >
+            {tab === "members" && <Members data={data} onDetail={setDetail} />}
+            {tab === "requests" && (
+              <Requests revision={revision} onAction={setConfirm} />
+            )}
+            {tab === "invites" && (
+              <Invites
+                revision={revision}
+                onAction={setConfirm}
+                freshInvite={freshInvite}
+                onCopy={copyInvite}
+              />
             )}
           </section>
-          <section className="panel table-panel">
-            <div className="section-heading access-heading">
-              <h2>Contas administrativas</h2>
-            </div>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Nome</th>
-                    <th>Email</th>
-                    <th>Acesso</th>
-                    <th>Cadastro</th>
-                    <th>Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.admins.map((admin) => (
-                    <tr key={admin.id}>
-                      <td>
-                        <strong>{admin.name}</strong>
-                        {admin.id === data.currentUserId && (
-                          <small className="billing-cell-note">Sua conta</small>
-                        )}
-                      </td>
-                      <td>{admin.email}</td>
-                      <td>
-                        <span
-                          className={`status-tag ${admin.active ? "green" : "neutral"}`}
-                        >
-                          {admin.active ? "Ativo" : "Suspenso"}
-                        </span>
-                      </td>
-                      <td>
-                        {new Date(admin.createdAt).toLocaleDateString("pt-BR")}
-                      </td>
-                      <td>
-                        <button
-                          className="button small danger-secondary"
-                          disabled={
-                            Boolean(busy) ||
-                            admin.id === data.currentUserId ||
-                            (admin.active &&
-                              data.admins.filter((item) => item.active)
-                                .length <= 1)
-                          }
-                          aria-label={`Remover administrador ${admin.name}`}
-                          title={
-                            admin.id === data.currentUserId
-                              ? "Sua própria conta está protegida"
-                              : "Remover o acesso desta conta"
-                          }
-                          onClick={() => setRemoving(admin)}
-                        >
-                          <Trash2 size={15} />
-                          Remover
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <p className="management-footnote">
-            A remoção encerra as sessões e revoga as credenciais de acesso. A
-            própria conta e o último administrador ativo são protegidos. O
-            histórico de operações permanece disponível.
-          </p>
+          <aside className="info-note team-footnote">
+            <ShieldCheck size={19} />
+            <p>
+              Contas administrativas têm acesso global ao portal. A própria
+              conta e o último administrador ativo são protegidos. Suspensões,
+              reativações e remoções ficam registradas em Atividades.
+            </p>
+          </aside>
+          {!data.mailReady && (
+            <p className="management-footnote">
+              O envio de email ainda não está configurado. Os convites podem ser
+              copiados e compartilhados diretamente.
+            </p>
+          )}
         </>
       )}
-      {removing && (
-        <RemoveAdminDialog
-          admin={removing}
-          busy={Boolean(busy)}
-          onClose={() => setRemoving(undefined)}
-          onConfirm={remove}
+      {detail && data && (
+        <MemberDialog
+          key={detail}
+          id={detail}
+          currentUserId={data.currentUserId}
+          activeCount={data.summary.active}
+          onClose={() => setDetail(undefined)}
+          onAction={(action) => {
+            setDetail(undefined);
+            setConfirm(action);
+          }}
+        />
+      )}
+      {confirm && (
+        <ConfirmDialog
+          key={`${confirm.kind}-${confirm.id}`}
+          action={confirm}
+          onClose={() => setConfirm(undefined)}
+          onConfirm={() => execute(confirm)}
         />
       )}
     </div>
   );
 }
 
-function RemoveAdminDialog({
-  admin,
-  busy,
+function Modal({
+  title,
+  titleId,
+  children,
   onClose,
-  onConfirm,
+  busy = false,
+  wide = false,
 }: {
-  admin: AccessData["admins"][number];
-  busy: boolean;
+  title: string;
+  titleId: string;
+  children: ReactNode;
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  busy?: boolean;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [confirmed, setConfirmed] = useState(false),
-    [error, setError] = useState("");
   useEffect(() => {
-    ref.current?.showModal();
-    return () => ref.current?.close();
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, []);
   return (
     <dialog
       ref={ref}
-      className="modal"
-      aria-labelledby="remove-admin-title"
+      className={`modal ${wide ? "team-member-modal" : ""}`}
+      aria-labelledby={titleId}
       onCancel={(event) => {
-        if (busy) event.preventDefault();
-        else onClose();
+        event.preventDefault();
+        if (!busy) onClose();
       }}
     >
       <div className="modal-heading">
-        <h2 id="remove-admin-title">Remover administrador?</h2>
+        <h2 id={titleId}>{title}</h2>
         <button
           className="icon-button"
-          aria-label="Cancelar remoção"
+          aria-label="Fechar janela"
           disabled={busy}
           onClick={onClose}
         >
           <X size={20} />
         </button>
       </div>
-      <p>
-        <strong>{admin.name}</strong> ({admin.email ?? "sem email"}) perderá o
-        acesso à administração. As sessões e credenciais serão revogadas e o
-        histórico será preservado.
-      </p>
-      <label className="checkbox-label remove-confirm">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(event) => setConfirmed(event.target.checked)}
-          disabled={busy}
-        />
-        Confirmo a remoção do acesso desta conta.
-      </label>
+      {children}
+    </dialog>
+  );
+}
+function MemberDialog({
+  id,
+  currentUserId,
+  activeCount,
+  onClose,
+  onAction,
+}: {
+  id: string;
+  currentUserId: string;
+  activeCount: number;
+  onClose: () => void;
+  onAction: (action: TeamAction) => void;
+}) {
+  const [data, setData] = useState<TeamMemberDetail>(),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void api<TeamMemberDetail>(`/admin-access/accounts/${id}`)
+      .then((value) => {
+        if (active) setData(value);
+      })
+      .catch((failure) => {
+        if (active) setError(errorMessage(failure));
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  const protectedAccount =
+    id === currentUserId || Boolean(data?.active && activeCount <= 1);
+  function act(kind: TeamAction["kind"]) {
+    if (data)
+      onAction({ kind, id: data.id, name: data.name, email: data.email });
+  }
+  return (
+    <Modal
+      title="Detalhes do administrador"
+      titleId="team-member-title"
+      wide
+      onClose={onClose}
+    >
+      {error && (
+        <div className="form-error" role="alert">
+          {error}
+        </div>
+      )}
+      {!data && !error && (
+        <p className="team-list-loading">
+          <LoaderCircle className="spin" size={20} />
+          Carregando administrador…
+        </p>
+      )}
+      {data && (
+        <>
+          <div className="team-member-heading">
+            <span className="avatar">{teamInitials(data.name)}</span>
+            <div>
+              <h3>{data.name}</h3>
+              <p>{data.email ?? "Email não informado"}</p>
+            </div>
+            <span className={`status-tag ${data.active ? "green" : "neutral"}`}>
+              {data.active ? "Ativo" : "Suspenso"}
+            </span>
+          </div>
+          <dl className="team-member-data">
+            <div>
+              <dt>ID da conta</dt>
+              <dd>
+                <code>{data.id}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Perfil de acesso</dt>
+              <dd>Administrador global</dd>
+            </div>
+            <div>
+              <dt>Cadastro</dt>
+              <dd>{teamDate(data.createdAt)}</dd>
+            </div>
+            <div>
+              <dt>Último acesso</dt>
+              <dd>
+                {data.lastLoginAt
+                  ? teamDate(data.lastLoginAt)
+                  : "Sem acesso registrado"}
+              </dd>
+            </div>
+          </dl>
+          <section className="team-detail-section">
+            <h3>Permissões do perfil</h3>
+            {!data.active && (
+              <p className="team-suspended-note">
+                O acesso está suspenso. Estas permissões só poderão ser usadas
+                após a reativação.
+              </p>
+            )}
+            <ul className="team-permissions">
+              {data.permissions.map((permission) => (
+                <li key={permission}>
+                  <ShieldCheck size={15} />
+                  {permission}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="team-detail-section">
+            <h3>Últimas ações desta conta</h3>
+            <RecentActivity events={data.events} />
+          </section>
+          <div className="team-member-actions">
+            <button
+              className="button secondary"
+              disabled={protectedAccount}
+              title={
+                protectedAccount
+                  ? "A própria conta e o último administrador ativo são protegidos"
+                  : undefined
+              }
+              onClick={() => act(data.active ? "suspend" : "reactivate")}
+            >
+              {data.active ? <Pause size={16} /> : <Play size={16} />}
+              {data.active ? "Suspender acesso" : "Reativar acesso"}
+            </button>
+            <button
+              className="button danger-secondary"
+              disabled={protectedAccount}
+              onClick={() => act("remove")}
+            >
+              <Trash2 size={16} />
+              Remover acesso
+            </button>
+          </div>
+          {protectedAccount && (
+            <p className="management-footnote">
+              A própria conta e o último administrador ativo não podem ser
+              suspensos ou removidos.
+            </p>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}
+function ConfirmDialog({
+  action,
+  onClose,
+  onConfirm,
+}: {
+  action: TeamAction;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false),
+    [confirmed, setConfirmed] = useState(false),
+    [error, setError] = useState("");
+  const descriptions: Record<
+    TeamAction["kind"],
+    { title: string; description: string; button: string }
+  > = {
+    approve: {
+      title: "Aprovar acesso administrativo?",
+      description:
+        "Será emitido um convite válido por 48 horas. Ao concluir o cadastro, esta pessoa terá acesso global à administração do Nimbo.",
+      button: "Aprovar e gerar convite",
+    },
+    reject: {
+      title: "Recusar solicitação?",
+      description:
+        "A solicitação será movida para o histórico. Nenhuma conta será criada e eventuais convites serão revogados.",
+      button: "Recusar solicitação",
+    },
+    renew: {
+      title: "Renovar convite?",
+      description:
+        "O link anterior será invalidado e um novo convite válido por 48 horas será emitido. Compartilhe somente o novo link com o destinatário.",
+      button: "Renovar convite",
+    },
+    revoke: {
+      title: "Revogar convite?",
+      description:
+        "O link deixará de permitir o cadastro. Você poderá emitir um novo convite usando Renovar.",
+      button: "Revogar convite",
+    },
+    suspend: {
+      title: "Suspender administrador?",
+      description:
+        "O acesso será bloqueado imediatamente. As sessões e recuperações de senha serão revogadas. A senha e o histórico serão preservados para uma futura reativação.",
+      button: "Suspender acesso",
+    },
+    reactivate: {
+      title: "Reativar administrador?",
+      description:
+        "Esta pessoa poderá entrar novamente e usar as permissões globais de administração. As sessões anteriores continuarão encerradas.",
+      button: "Reativar acesso",
+    },
+    remove: {
+      title: "Remover administrador?",
+      description:
+        "As sessões, a senha e as recuperações serão revogadas. A conta sairá da equipe, preservando seu histórico de operações.",
+      button: "Remover acesso",
+    },
+  };
+  const content = descriptions[action.kind];
+  return (
+    <Modal
+      title={content.title}
+      titleId="team-confirm-title"
+      onClose={onClose}
+      busy={busy}
+    >
+      <div className="team-confirm-person">
+        <strong>{action.name}</strong>
+        <span>{action.email ?? "Email não informado"}</span>
+      </div>
+      <p>{content.description}</p>
+      {action.kind === "remove" && (
+        <label className="checkbox-label remove-confirm">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+            disabled={busy}
+          />
+          Confirmo a remoção do acesso desta conta.
+        </label>
+      )}
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -402,23 +669,20 @@ function RemoveAdminDialog({
           Cancelar
         </button>
         <button
-          className="button danger-primary"
-          disabled={!confirmed || busy}
+          className={`button ${["remove", "suspend", "revoke", "reject"].includes(action.kind) ? "danger-primary" : "primary"}`}
+          disabled={busy || (action.kind === "remove" && !confirmed)}
           onClick={() => {
+            setBusy(true);
             setError("");
-            void onConfirm().catch((failure) =>
-              setError(errorMessage(failure)),
-            );
+            void onConfirm()
+              .catch((failure) => setError(errorMessage(failure)))
+              .finally(() => setBusy(false));
           }}
         >
-          {busy ? (
-            <LoaderCircle size={16} className="spin" />
-          ) : (
-            <Trash2 size={16} />
-          )}
-          Remover acesso
+          {busy && <LoaderCircle size={16} className="spin" />}
+          {content.button}
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }

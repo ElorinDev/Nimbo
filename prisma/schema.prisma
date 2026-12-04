@@ -294,6 +294,9 @@ model AdminInvite {
   tokenHash String             @id @map("token_hash")
   requestId String             @unique @map("request_id")
   expiresAt DateTime           @map("expires_at")
+  issuedAt  DateTime?          @map("issued_at")
+  usedAt    DateTime?          @map("used_at")
+  revokedAt DateTime?          @map("revoked_at")
   request   AdminAccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@map("admin_invites")

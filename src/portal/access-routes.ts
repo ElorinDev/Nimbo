@@ -10,6 +10,7 @@ import {
 } from "./auth.js";
 import { AdminAccounts } from "./accounts.js";
 import { DiscordAccess } from "./discord.js";
+import { registerTeamRoutes } from "./team.js";
 
 function admin(response: Response): User {
   const user = response.locals.user as User | undefined;
@@ -186,36 +187,7 @@ export function registerAccessRoutes(
       message: "Senha atualizada. Entre novamente para continuar.",
     });
   });
-  app.get("/api/admin-access", async (_request, response) => {
-    const actor = admin(response);
-    response.json({
-      currentUserId: actor.id,
-      requests: await database.adminAccessRequest.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          status: true,
-          createdAt: true,
-          invite: { select: { expiresAt: true } },
-        },
-      }),
-      admins: await database.user.findMany({
-        where: { role: "ADMIN", removedAt: null },
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          active: true,
-          createdAt: true,
-        },
-      }),
-      mailReady: accounts.mailer.ready,
-    });
-  });
+  registerTeamRoutes(app, accounts);
   app.post("/api/admin-access/:id/approve", async (request, response) =>
     response.json(
       await accounts.invite(admin(response), String(request.params.id)),
