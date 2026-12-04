@@ -150,7 +150,19 @@ Depois de entrar no portal, use **Adicionar servidor** para instalar o Nimbo no 
 
 Em **Clientes**, crie ou edite uma conta e marque os servidores que ela pode administrar. Em **Configurações**, selecione o servidor, escolha a forma de acesso e salve. O prefixo aceita exatamente um caractere visível, como `!`, `?` ou `@`, e passa pela mesma validação usada pelo bot. As alterações são persistidas no banco consultado pelo Discord.
 
-No Discord, `/ajuda` também abre os menus do bot. Membros com Gerenciar servidor podem alterar as configurações por esse caminho. No modo Somente prefixo, `/ajuda` informa o prefixo correto e oferece recuperação administrativa.
+No Discord, `/ajuda` abre uma central privada com as funções diretamente na primeira tela. No modo Somente prefixo, `/ajuda` informa o prefixo correto e oferece acesso à configuração para quem possui a permissão necessária.
+
+### Central de ajuda no Discord
+
+O bot mantém um único comando registrado, sem subcomandos. O menu oferece **Meu acesso**, **Servidor**, **Plano e recursos** e **Como usar**. **Configurar servidor** aparece para membros com **Gerenciar servidor** ou **Administrador** no Discord; esse acesso é independente da administração global do portal. As páginas explicam descrição, uso, permissão e disponibilidade por plano. Não são anunciados comandos de funções ainda não implementadas.
+
+**Meu acesso** usa a identidade de quem executou o comando. Servidor, plano e recursos são consultados para a comunidade onde ocorreu a interação e são atualizados a cada navegação. A ajuda mostra a vigência Premium quando existe período pago, a disponibilidade real do prefixo e a inclusão da exportação de histórico no plano. A alteração de prefixo continua protegida pelo recurso do plano, inclusive em botões antigos.
+
+A resposta por barra é privada. Chamadas por prefixo, como `@ajuda`, publicam somente um convite **Abrir minha ajuda**; o clique inicia a central privada do autor. Esse comportamento acompanha a limitação do Discord: uma mensagem comum não pode receber uma resposta efêmera diretamente. Outro membro deve abrir a própria central. Mensagens e componentes da versão anterior continuam reconhecidos, e as permissões são verificadas novamente no servidor.
+
+O botão **Abrir painel web** aponta somente para a área do cliente, usando a origem configurada em `PUBLIC_ORIGIN`. Credenciais, query e fragmento não são transportados para o link; endereços inválidos são omitidos. Quando o endereço é local, a ajuda informa que o painel deve ser aberto no computador que executa o Nimbo. A ajuda não consulta contatos ou observações privadas de clientes do portal.
+
+Para atualizar a descrição do comando no Discord ao instalar esta versão, execute `npm.cmd run commands:register` no escopo configurado. O nome permanece `/ajuda`.
 
 ## Ambiente
 
