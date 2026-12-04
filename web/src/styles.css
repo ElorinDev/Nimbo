@@ -2335,6 +2335,7 @@ legend {
 }
 .search-field {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 9px;
   border: 1px solid #dfe5ee;
@@ -2343,9 +2344,17 @@ legend {
   padding: 0 13px;
   max-width: 380px;
   width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
   color: #9ba7b8;
 }
+.search-field svg {
+  flex-shrink: 0;
+}
 .search-field input {
+  flex: 1;
+  min-width: 0;
   border: 0;
   background: none;
   padding: 11px 0;
@@ -3800,11 +3809,53 @@ tbody tr:hover {
 .activity-filters .search-field svg {
   flex-shrink: 0;
 }
-.admin-server-page .search-field,
-.admin-clients-page .search-field {
-  flex-direction: row;
-  align-items: center;
+.management-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(180px, 220px) minmax(
+      100px,
+      1fr
+    );
+  align-items: end;
+  gap: 16px;
   margin: 0;
+}
+.management-filters > label {
+  min-width: 0;
+  gap: 7px;
+  font-size: 14px;
+  color: #52677d;
+}
+.management-filters .search-field {
+  max-width: none;
+  height: 44px;
+}
+.management-filters select {
+  height: 44px;
+  font-size: 14px;
+}
+.management-filter-count {
+  justify-self: end;
+  align-self: end;
+  padding-bottom: 12px;
+  font-size: 14px;
+  color: #718399;
+}
+@media (max-width: 1100px) {
+  .management-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+  }
+  .management-filter-count {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+}
+@media (max-width: 600px) {
+  .management-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .management-filter-count {
+    justify-self: start;
+  }
 }
 .activity-filters > label > span {
   display: block;

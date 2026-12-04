@@ -255,18 +255,23 @@ export function Support({ overview }: { overview: Overview }) {
           {notice}
         </div>
       )}
-      <div className="support-filters">
-        <label className="search-field">
-          <Search size={18} />
-          <input
-            aria-label="Buscar chamado"
-            placeholder={
-              admin ? "Número, assunto ou cliente…" : "Número ou assunto…"
-            }
-            value={query}
-            maxLength={100}
-            onChange={(event) => changeFilter(setQuery, event.target.value)}
-          />
+      <div
+        className={`support-filters${admin ? " support-filters-admin" : ""}`}
+      >
+        <label>
+          Buscar chamado
+          <span className="search-field">
+            <Search size={18} />
+            <input
+              aria-label="Buscar chamado"
+              placeholder={
+                admin ? "Número, assunto ou cliente…" : "Número ou assunto…"
+              }
+              value={query}
+              maxLength={100}
+              onChange={(event) => changeFilter(setQuery, event.target.value)}
+            />
+          </span>
         </label>
         <label>
           Situação
