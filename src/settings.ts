@@ -37,11 +37,18 @@ export class SettingsRepository {
   constructor(private readonly database: PrismaClient) {}
 
   async getForExecution(guildId: string): Promise<Settings> {
+    return (await this.getHelpData(guildId)).settings;
+  }
+
+  async getHelpData(guildId: string) {
     const settings = await this.get(guildId);
-    const allowed = (
-      await guildEntitlement(this.database, guildId)
-    ).features.includes("CUSTOM_PREFIX");
-    return allowed ? settings : { ...settings, mode: "SLASH" };
+    const entitlement = await guildEntitlement(this.database, guildId);
+    return {
+      settings: entitlement.features.includes("CUSTOM_PREFIX")
+        ? settings
+        : { ...settings, mode: "SLASH" as const },
+      entitlement,
+    };
   }
 
   private async requirePrefix(guildId: string) {
