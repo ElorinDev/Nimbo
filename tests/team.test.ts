@@ -529,6 +529,200 @@ test("convites revogados, renovados e usados mantêm situação sem aceitar link
   );
 });
 
+test("convite direto exige administração, origem, confirmação e identidade válidas", async () => {
+  const body = {
+    name: "Pessoa convidada",
+    email: "validation@nimbo.test",
+    confirm: true,
+  };
+  const before = await database.adminAccessRequest.count();
+  assert.equal(
+    (await request("/admin/admin-access/invites", "POST", body, "")).status,
+    401,
+  );
+  assert.equal(
+    (await request("/client/admin-access/invites", "POST", body, clientCookie))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        "/admin/admin-access/invites",
+        "POST",
+        body,
+        cookie,
+        "https://attacker.invalid",
+      )
+    ).status,
+    403,
+  );
+  for (const invalid of [
+    { ...body, confirm: false },
+    { ...body, email: "invalid" },
+    { ...body, name: " " },
+    { ...body, name: "a".repeat(81) },
+  ])
+    assert.equal(
+      (await request("/admin/admin-access/invites", "POST", invalid)).status,
+      400,
+    );
+  const suspended = await database.user.create({
+    data: { name: "Acesso suspenso", role: "ADMIN", active: false },
+  });
+  await assert.rejects(accounts.inviteDirect(suspended, body), { status: 403 });
+  assert.equal(await database.adminAccessRequest.count(), before);
+});
+
+test("convite direto sem solicitação gera link privado de 48 horas e só permite cadastro no email convidado", async () => {
+  const usersBefore = await database.user.count();
+  const issued = await request("/admin/admin-access/invites", "POST", {
+    name: "  Pessoa convidada  ",
+    email: " Direct@Nimbo.test ",
+    confirm: true,
+  });
+  assert.equal(issued.status, 201);
+  assert.equal(issued.data.name, "Pessoa convidada");
+  assert.equal(issued.data.email, "direct@nimbo.test");
+  assert.equal(issued.data.emailSent, false);
+  assert.equal(await database.user.count(), usersBefore);
+  const row = await database.adminAccessRequest.findUniqueOrThrow({
+    where: { email: "direct@nimbo.test" },
+    include: { invite: true },
+  });
+  const token = tokenFrom(issued.data.url);
+  assert.equal(row.status, "APPROVED");
+  assert.equal(row.reviewedById, adminId);
+  assert.equal(row.invite?.tokenHash, tokenHash(token));
+  const remaining = row.invite!.expiresAt.getTime() - Date.now();
+  assert.ok(remaining > 47.9 * 3600000 && remaining <= 48 * 3600000);
+  const listed = await request(
+    "/admin/admin-access/invites?q=direct%40nimbo.test",
+  );
+  assert.equal(listed.data.total, 1);
+  assert.equal(listed.data.items[0].inviteStatus, "active");
+  assert.ok(!JSON.stringify(listed.data).includes(token));
+  const registered = await request(
+    "/admin/auth/register",
+    "POST",
+    { token, name: "Pessoa convidada", email: "spoof@nimbo.test", password },
+    "",
+  );
+  assert.equal(registered.status, 201);
+  const user = await database.user.findUniqueOrThrow({
+    where: { email: "direct@nimbo.test" },
+  });
+  assert.equal(user.role, "ADMIN");
+  assert.equal(
+    await database.user.count({ where: { email: "spoof@nimbo.test" } }),
+    0,
+  );
+  assert.equal(
+    (await request("/admin/auth/invite", "POST", { token }, "")).status,
+    400,
+  );
+});
+
+test("convite direto reutiliza pedido pendente e recusa contas e convites existentes sem revogar links", async () => {
+  const pending = await database.adminAccessRequest.create({
+    data: { name: "Pedido anterior", email: "pending-direct@nimbo.test" },
+  });
+  const body = { name: "Nome revisado", email: pending.email, confirm: true };
+  const first = await request("/admin/admin-access/invites", "POST", body);
+  assert.equal(first.status, 201);
+  assert.equal(first.data.requestId, pending.id);
+  assert.equal(first.data.name, body.name);
+  const token = tokenFrom(first.data.url);
+  assert.equal(
+    (await request("/admin/admin-access/invites", "POST", body)).status,
+    409,
+  );
+  assert.equal(
+    (await request("/admin/auth/invite", "POST", { token }, "")).status,
+    200,
+  );
+  assert.equal(
+    await database.adminInvite.count({ where: { requestId: pending.id } }),
+    1,
+  );
+  assert.equal(
+    (
+      await database.adminInvite.findUniqueOrThrow({
+        where: { requestId: pending.id },
+      })
+    ).tokenHash,
+    tokenHash(token),
+  );
+  await database.user.create({
+    data: { name: "Cliente existente", email: "existing-client@nimbo.test" },
+  });
+  await database.user.create({
+    data: {
+      name: "Administrador removido",
+      email: "removed-admin@nimbo.test",
+      role: "ADMIN",
+      active: false,
+      removedAt: new Date(),
+    },
+  });
+  for (const email of [
+    "root@nimbo.test",
+    "existing-client@nimbo.test",
+    "removed-admin@nimbo.test",
+  ])
+    assert.equal(
+      (await request("/admin/admin-access/invites", "POST", { ...body, email }))
+        .status,
+      409,
+    );
+  assert.equal(
+    await database.adminAccessRequest.count({
+      where: {
+        email: {
+          in: [
+            "root@nimbo.test",
+            "existing-client@nimbo.test",
+            "removed-admin@nimbo.test",
+          ],
+        },
+      },
+    }),
+    0,
+  );
+});
+
+test("convites diretos simultâneos para o mesmo email emitem um único link válido", async () => {
+  const body = {
+    name: "Convite simultâneo",
+    email: "parallel-direct@nimbo.test",
+    confirm: true,
+  };
+  const responses = await Promise.all([
+    request("/admin/admin-access/invites", "POST", body),
+    request("/admin/admin-access/invites", "POST", body),
+  ]);
+  assert.deepEqual(responses.map((result) => result.status).sort(), [201, 409]);
+  const row = await database.adminAccessRequest.findUniqueOrThrow({
+    where: { email: body.email },
+  });
+  assert.equal(
+    await database.adminInvite.count({ where: { requestId: row.id } }),
+    1,
+  );
+  const issued = responses.find((result) => result.status === 201)!;
+  assert.equal(
+    (
+      await request(
+        "/admin/auth/invite",
+        "POST",
+        { token: tokenFrom(issued.data.url) },
+        "",
+      )
+    ).status,
+    200,
+  );
+});
+
 test("suspensões simultâneas preservam um administrador ativo e impedem ação com autorização antiga", async () => {
   await database.user.updateMany({
     where: { role: "ADMIN", id: { not: adminId } },

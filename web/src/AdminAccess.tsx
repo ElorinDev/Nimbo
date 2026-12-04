@@ -15,6 +15,7 @@ import {
   Pause,
   Play,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import type {
   IssuedTeamInvite,
@@ -56,6 +57,7 @@ export function AdminAccess() {
   const [detail, setDetail] = useState<string>(),
     [confirm, setConfirm] = useState<TeamAction>(),
     [freshInvite, setFreshInvite] = useState<IssuedTeamInvite>();
+  const [showInvite, setShowInvite] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -72,6 +74,24 @@ export function AdminAccess() {
     setRevision((value) => value + 1);
     teamChanged();
     await load();
+  }
+  async function invitePerson(identity: { name: string; email: string }) {
+    const issued = await api<IssuedTeamInvite>(
+      "/admin-access/invites",
+      "POST",
+      { ...identity, confirm: true },
+    );
+    setFreshInvite(issued);
+    setShowInvite(false);
+    setTab("invites");
+    setNotice(
+      `Convite gerado para ${issued.name}. Copie o link e envie para ${issued.email}.`,
+    );
+    await refresh().catch(() =>
+      setError(
+        "Convite gerado. Atualize a equipe para recarregar os demais dados.",
+      ),
+    );
   }
   async function execute(action: TeamAction) {
     setError("");
@@ -124,6 +144,10 @@ export function AdminAccess() {
     );
   }
   function copyInvite() {
+    if (!navigator.clipboard?.writeText) {
+      setNotice("Selecione o campo Link do convite e copie-o manualmente.");
+      return;
+    }
     if (freshInvite)
       void navigator.clipboard
         .writeText(freshInvite.url)
@@ -192,18 +216,27 @@ export function AdminAccess() {
                 administrativos.
               </p>
             </div>
-            <button
-              className="button secondary"
-              disabled={loading}
-              onClick={() =>
-                void refresh().catch((failure) =>
-                  setError(errorMessage(failure)),
-                )
-              }
-            >
-              <RefreshCw size={16} className={loading ? "spin" : ""} />
-              Atualizar equipe
-            </button>
+            <div className="team-intro-actions">
+              <button
+                className="button primary"
+                onClick={() => setShowInvite(true)}
+              >
+                <UserPlus size={17} />
+                Convidar administrador
+              </button>
+              <button
+                className="button secondary"
+                disabled={loading}
+                onClick={() =>
+                  void refresh().catch((failure) =>
+                    setError(errorMessage(failure)),
+                  )
+                }
+              >
+                <RefreshCw size={16} className={loading ? "spin" : ""} />
+                Atualizar equipe
+              </button>
+            </div>
           </section>
           <div className="team-metrics">
             {[
@@ -383,7 +416,110 @@ export function AdminAccess() {
           onConfirm={() => execute(confirm)}
         />
       )}
+      {showInvite && (
+        <InviteAdminDialog
+          onClose={() => setShowInvite(false)}
+          onGenerate={invitePerson}
+        />
+      )}
     </div>
+  );
+}
+
+function InviteAdminDialog({
+  onClose,
+  onGenerate,
+}: {
+  onClose: () => void;
+  onGenerate: (identity: { name: string; email: string }) => Promise<void>;
+}) {
+  const [name, setName] = useState(""),
+    [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <Modal
+      title="Convidar administrador"
+      titleId="team-invite-title"
+      onClose={onClose}
+      busy={busy}
+    >
+      <p className="team-invite-description">
+        Informe quem você deseja convidar. Você poderá copiar o link e enviá-lo
+        diretamente à pessoa.
+      </p>
+      <form
+        className="team-invite-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setBusy(true);
+          setError("");
+          void onGenerate({ name, email })
+            .catch((failure) => setError(errorMessage(failure)))
+            .finally(() => setBusy(false));
+        }}
+      >
+        <label>
+          Nome da pessoa
+          <input
+            name="name"
+            autoComplete="name"
+            autoFocus
+            required
+            maxLength={80}
+            value={name}
+            disabled={busy}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Nome do novo administrador"
+          />
+        </label>
+        <label>
+          Email do destinatário
+          <input
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={191}
+            value={email}
+            disabled={busy}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="pessoa@exemplo.com"
+          />
+        </label>
+        <aside className="info-note team-invite-scope">
+          <ShieldCheck size={19} />
+          <p>
+            O convite vale por 48 horas e permite um único cadastro com este
+            email. Após definir a senha, a pessoa terá acesso global à
+            administração do Nimbo.
+          </p>
+        </aside>
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="button secondary"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancelar
+          </button>
+          <button type="submit" className="button primary" disabled={busy}>
+            {busy ? (
+              <LoaderCircle size={16} className="spin" />
+            ) : (
+              <Mail size={16} />
+            )}
+            Gerar convite
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

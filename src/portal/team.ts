@@ -87,6 +87,12 @@ export function registerTeamRoutes(app: Express, accounts: AdminAccounts) {
     admin(response);
     response.json(await summary());
   });
+  app.post("/api/admin-access/invites", async (request, response) => {
+    const actor = admin(response);
+    if (request.body?.confirm !== true)
+      throw new HttpError(400, "Confirme a emissão do convite administrativo.");
+    response.status(201).json(await accounts.inviteDirect(actor, request.body));
+  });
   app.get("/api/admin-access", async (_request, response) => {
     const actor = admin(response);
     const [counts, admins] = await Promise.all([

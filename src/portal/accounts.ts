@@ -32,10 +32,51 @@ export class AdminAccounts {
       });
   }
   async invite(admin: User, requestId: string) {
+    return this.issueInvite(admin, { requestId });
+  }
+  async inviteDirect(admin: User, body: Record<string, unknown>) {
+    return this.issueInvite(admin, { identity: validateIdentity(body) });
+  }
+  private async issueInvite(
+    admin: User,
+    target:
+      | { requestId: string }
+      | { identity: ReturnType<typeof validateIdentity> },
+  ) {
     const token = randomBytes(32).toString("hex"),
       expiresAt = new Date(Date.now() + 48 * 3600000);
     const request = await this.database.$transaction(async (tx) => {
       await this.requireActiveAdmin(tx, admin.id);
+      let requestId: string;
+      if ("requestId" in target) requestId = target.requestId;
+      else {
+        const existingUser = await tx.user.findUnique({
+          where: { email: target.identity.email },
+          select: { id: true },
+        });
+        if (existingUser)
+          throw new HttpError(
+            409,
+            "Este email já possui uma conta no portal. O convite é destinado ao cadastro de uma nova conta administrativa.",
+          );
+        const previous = await tx.adminAccessRequest.findUnique({
+          where: { email: target.identity.email },
+          select: { status: true },
+        });
+        if (previous && ["APPROVED", "REGISTERED"].includes(previous.status))
+          throw new HttpError(
+            409,
+            "Já existe um convite ou cadastro aprovado para este email. Consulte a aba Convites para renovar ou revogar o convite existente.",
+          );
+        requestId = (
+          await tx.adminAccessRequest.upsert({
+            where: { email: target.identity.email },
+            create: target.identity,
+            update: { name: target.identity.name },
+            select: { id: true },
+          })
+        ).id;
+      }
       const row = await tx.adminAccessRequest.findUnique({
         where: { id: requestId },
       });
@@ -83,7 +124,7 @@ export class AdminAccounts {
         await this.mailer.send(
           request.email,
           "Seu convite para administrar o Nimbo",
-          `Olá, ${request.name}.\n\nSeu acesso administrativo foi aprovado. Crie sua senha pelo link abaixo, válido por 48 horas.\n\n${url}\n\nSe você não solicitou este acesso, ignore esta mensagem.`,
+          `Olá, ${request.name}.\n\nVocê foi convidado para administrar o Nimbo. Crie sua senha pelo link abaixo, válido por 48 horas.\n\n${url}\n\nSe você não reconhecer este convite, ignore esta mensagem.`,
         );
         emailSent = true;
       } catch {
@@ -93,7 +134,7 @@ export class AdminAccounts {
       }
     }
     return {
-      requestId,
+      requestId: request.id,
       name: request.name,
       email: request.email,
       url,
