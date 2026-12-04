@@ -27,6 +27,7 @@ Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos s
 - **Configurações**, para clientes, permite escolher `/ajuda`, um prefixo personalizado ou ambos, conforme permissões e recursos do plano.
 - **Atividades** oferece histórico paginado, categoria, busca, período, responsável, servidor e data/hora. A visão recente do dashboard continua resumida; o histórico completo possui páginas de 25 eventos e respeita o escopo da conta e as permissões Discord atualizadas.
 - A seção administrativa segue a ordem **Clientes → Equipe → Atividades → Atualizações**. Em **Equipe**, é possível remover o acesso de outro administrador com confirmação. A remoção é lógica, revoga sessões, senha local e recuperações, e preserva o histórico. A própria conta e o último administrador ativo são protegidos, com validação transacional inclusive em solicitações simultâneas.
+- Em janelas com pouca altura, a barra lateral permite rolagem para manter todos os menus e **Minha conta** acessíveis. No celular, abra primeiro o botão **Abrir navegação**.
 - **Minha conta** permite atualizar os dados e alterar a senha com confirmação da senha atual.
 
 As permissões são verificadas pela API em cada operação. A suspensão de uma conta impede seu acesso. Contas antigas criadas pela administração continuam disponíveis e podem vincular o Discord em **Minha conta**. A vinculação exige uma sessão autenticada, preserva o identificador da conta e suas assinaturas e não é feita automaticamente por coincidência de email.

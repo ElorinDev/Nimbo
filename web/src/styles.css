@@ -1057,6 +1057,13 @@ legend {
   display: flex;
   flex-direction: column;
   z-index: 30;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4a5972 #111a2d;
+}
+.sidebar > * {
+  flex-shrink: 0;
 }
 .sidebar > .wordmark {
   padding: 0 12px;
