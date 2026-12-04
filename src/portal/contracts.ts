@@ -1,4 +1,5 @@
 export interface PortalUser {
+  adminAccess?: import("../admin-permissions.js").AdminAccess;
   id: string;
   name: string;
   email: string | null;

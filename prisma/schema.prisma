@@ -51,7 +51,10 @@ model User {
   billingContact   UserBillingContact?
   clientProfile    ClientProfile?
   removedAt        DateTime?            @map("removed_at")
+  adminRoleId      String?              @map("admin_role_id")
+  adminRole        AdminRole?           @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
 
+  @@index([adminRoleId])
   @@map("users")
 }
 
@@ -297,9 +300,42 @@ model AdminInvite {
   issuedAt  DateTime?          @map("issued_at")
   usedAt    DateTime?          @map("used_at")
   revokedAt DateTime?          @map("revoked_at")
+  adminRoleId String?          @map("admin_role_id")
+  adminRole AdminRole?         @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
   request   AdminAccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
+  @@index([adminRoleId])
   @@map("admin_invites")
+}
+
+model AdminRole {
+  id String @id @default(cuid())
+  code String? @unique
+  name String @unique
+  description String
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  permissions AdminRolePermission[]
+  users User[]
+  invites AdminInvite[]
+
+  @@map("admin_roles")
+}
+model AdminPermission {
+  code String @id
+  roles AdminRolePermission[]
+
+  @@map("admin_permissions")
+}
+model AdminRolePermission {
+  roleId String @map("role_id")
+  permissionCode String @map("permission_code")
+  role AdminRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission AdminPermission @relation(fields: [permissionCode], references: [code], onDelete: Restrict)
+
+  @@id([roleId, permissionCode])
+  @@index([permissionCode])
+  @@map("admin_role_permissions")
 }
 
 model PasswordReset {

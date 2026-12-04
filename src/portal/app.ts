@@ -37,6 +37,9 @@ import type { PortalMailer } from "./mail.js";
 import { registerUpdateRoutes } from "./updates.js";
 import type { PortalUpdates } from "./updates.js";
 import { registerActivityRoutes } from "./activity.js";
+import { accessFor, authorizeAdmin, portalUser } from "./authorization.js";
+import { can } from "../admin-permissions.js";
+import { registerRoleRoutes } from "./roles.js";
 
 export interface PortalOptions {
   database: PrismaClient;
@@ -302,6 +305,15 @@ export function createPortalApp(options: PortalOptions) {
     }
     next();
   });
+  app.use("/api", async (request, response, next) => {
+    const user = response.locals.user as User | undefined;
+    if (user?.role === "ADMIN") {
+      const access = (await accessFor(database, user))!;
+      response.locals.adminAccess = access;
+      authorizeAdmin(request, access);
+    }
+    next();
+  });
   app.get("/api/health", async (_request, response) => {
     await database.$queryRaw`SELECT 1`;
     response.json({
@@ -315,7 +327,7 @@ export function createPortalApp(options: PortalOptions) {
     response.json({
       setupRequired:
         (await database.user.count({ where: { role: "ADMIN" } })) === 0,
-      user: user ? publicUser(user) : null,
+      user: user ? await portalUser(database, user) : null,
     });
   });
   app.post("/api/auth/setup", async (request, response) => {
@@ -348,6 +360,7 @@ export function createPortalApp(options: PortalOptions) {
         data: {
           ...identity,
           role: "ADMIN",
+          adminRoleId: "administrador",
           credential: { create: { passwordHash } },
           sessions: {
             create: { tokenHash: session.hash, expiresAt: session.expiresAt },
@@ -367,7 +380,7 @@ export function createPortalApp(options: PortalOptions) {
       ...cookieOptions,
       maxAge: sessionLifetime,
     });
-    response.status(201).json({ user: publicUser(user) });
+    response.status(201).json({ user: await portalUser(database, user) });
   });
   app.post("/api/auth/login", async (request, response) => {
     const body = bodyFor(request);
@@ -410,7 +423,7 @@ export function createPortalApp(options: PortalOptions) {
       ...cookieOptions,
       maxAge: sessionLifetime,
     });
-    response.json({ user: publicUser(user) });
+    response.json({ user: await portalUser(database, user) });
   });
   app.post("/api/auth/logout", async (_request, response) => {
     const hash = response.locals.sessionHash as string | undefined;
@@ -519,9 +532,15 @@ export function createPortalApp(options: PortalOptions) {
   app.get("/api/overview", async (_request, response) => {
     const user = userFor(response);
     const availableGuilds = await discord.synchronize(user);
-    const guilds = await visibleGuilds(user);
+    const access = await accessFor(database, user);
+    const guilds =
+      user.role !== "ADMIN" || can(access, "SERVERS_VIEW")
+        ? await visibleGuilds(user)
+        : [];
+    if (user.role === "ADMIN" && !can(access, "CLIENTS_VIEW"))
+      for (const guild of guilds) guild.clients = [];
     const clients =
-      user.role === "ADMIN"
+      user.role === "ADMIN" && can(access, "CLIENTS_VIEW")
         ? await database.user.findMany({
             where: { role: "CLIENT" },
             include: {
@@ -542,20 +561,23 @@ export function createPortalApp(options: PortalOptions) {
             orderBy: { createdAt: "desc" },
           })
         : [];
-    const events = await database.auditEvent.findMany({
-      where:
-        user.role === "ADMIN"
-          ? {}
-          : {
-              OR: [
-                { userId: user.id },
-                { guildId: { in: guilds.map((guild) => guild.id) } },
-              ],
-            },
-      include: { user: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
+    const events =
+      user.role === "ADMIN" && !can(access, "ACTIVITY_VIEW")
+        ? []
+        : await database.auditEvent.findMany({
+            where:
+              user.role === "ADMIN"
+                ? {}
+                : {
+                    OR: [
+                      { userId: user.id },
+                      { guildId: { in: guilds.map((guild) => guild.id) } },
+                    ],
+                  },
+            include: { user: { select: { name: true } } },
+            orderBy: { createdAt: "desc" },
+            take: 50,
+          });
     const overview: Overview = {
       availableGuilds,
       discordLinked: Boolean(
@@ -575,7 +597,7 @@ export function createPortalApp(options: PortalOptions) {
             where: { userId: user.id },
           })
         )?.email ?? user.email,
-      user: publicUser(user),
+      user: await portalUser(database, user),
       bot: bot.status(),
       guilds,
       clients: clients.map((client) => ({
@@ -727,23 +749,29 @@ export function createPortalApp(options: PortalOptions) {
     });
     if (!target) throw new HttpError(404, "Cliente não encontrado.");
     const body = bodyFor(request);
-    const name = text(body.name);
+    const name = Object.hasOwn(body, "name") ? text(body.name) : target.name;
     if (!name || name.length > 80)
       throw new HttpError(400, "Informe um nome com até 80 caracteres.");
     const identity = target.discordAccount
       ? { name, email: target.email }
-      : validateIdentity(body);
+      : validateIdentity({
+          name,
+          email: Object.hasOwn(body, "email") ? body.email : target.email,
+        });
     if (body.password && !target.credential)
       throw new HttpError(
         400,
         "Esta conta acessa pelo Discord e não possui senha local.",
       );
-    if (typeof body.active !== "boolean")
+    if (Object.hasOwn(body, "active") && typeof body.active !== "boolean")
       throw new HttpError(400, "Escolha o estado da conta.");
-    const active = body.active;
+    const active =
+      typeof body.active === "boolean" ? body.active : target.active;
     const profile = clientProfile(body);
     const billingEmail = contactEmail(body);
-    const guildIds = target.discordAccount ? [] : await selectedGuildIds(body);
+    const changeAssignments =
+      !target.discordAccount && Object.hasOwn(body, "guildIds");
+    const guildIds = changeAssignments ? await selectedGuildIds(body) : [];
     const passwordHash = body.password
       ? await hashPassword(validatePassword(body.password))
       : undefined;
@@ -776,9 +804,9 @@ export function createPortalApp(options: PortalOptions) {
         });
       if (!active || passwordHash)
         await transaction.webSession.deleteMany({ where: { userId: id } });
-      if (!target.discordAccount)
+      if (changeAssignments)
         await transaction.guildAssignment.deleteMany({ where: { userId: id } });
-      for (const guildId of target.discordAccount ? [] : guildIds) {
+      for (const guildId of guildIds) {
         await transaction.guild.upsert({
           where: { id: guildId },
           create: { id: guildId },
@@ -876,6 +904,7 @@ export function createPortalApp(options: PortalOptions) {
     response.json({ user: publicUser(updated) });
   });
   registerAccessRoutes(app, discord, accounts);
+  registerRoleRoutes(app, database);
   registerActivityRoutes(app, database, (user) => discord.synchronize(user));
   registerUpdateRoutes(app, database, options.updates);
   registerBillingRoutes(app, billing);

@@ -127,7 +127,13 @@ function Job({ job, details = false }: { job: UpdateJob; details?: boolean }) {
   );
 }
 
-export function Updates({ state }: { state: ReturnType<typeof useUpdates> }) {
+export function Updates({
+  state,
+  canApply = true,
+}: {
+  state: ReturnType<typeof useUpdates>;
+  canApply?: boolean;
+}) {
   const { status, checking, reconnecting, refresh } = state;
   const [confirm, setConfirm] = useState(false),
     [applying, setApplying] = useState(false),
@@ -136,7 +142,7 @@ export function Updates({ state }: { state: ReturnType<typeof useUpdates> }) {
   const currentJob = status?.history[0];
   useEffect(() => setConfirm(false), [latest?.id]);
   async function apply() {
-    if (!latest || !confirm) return;
+    if (!latest || !confirm || !canApply) return;
     setApplying(true);
     setError("");
     try {
@@ -236,7 +242,7 @@ export function Updates({ state }: { state: ReturnType<typeof useUpdates> }) {
               </div>
             </section>
           )}
-          {status.available && (
+          {status.available && canApply && (
             <section className="panel update-install">
               <h2>Instalar {latest?.tag}</h2>
               <p>
@@ -255,7 +261,9 @@ export function Updates({ state }: { state: ReturnType<typeof useUpdates> }) {
                 <input
                   type="checkbox"
                   checked={confirm}
-                  disabled={status.busy || applying || !status.managed}
+                  disabled={
+                    !canApply || status.busy || applying || !status.managed
+                  }
                   onChange={(event) => setConfirm(event.target.checked)}
                 />
                 <span>
@@ -267,6 +275,7 @@ export function Updates({ state }: { state: ReturnType<typeof useUpdates> }) {
                 className="button primary"
                 disabled={
                   !confirm ||
+                  !canApply ||
                   !status.managed ||
                   status.busy ||
                   applying ||

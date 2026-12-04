@@ -7,6 +7,9 @@ export interface TeamSummary {
   openInvites: number;
 }
 export interface TeamMember {
+  adminRoleId: string | null;
+  adminRoleName: string;
+  fullAccess: boolean;
   id: string;
   name: string;
   email: string | null;
@@ -15,6 +18,8 @@ export interface TeamMember {
   lastLoginAt: string | null;
 }
 export interface TeamOverview {
+  administratorCount: number;
+  assignableRoles: { id: string; name: string }[];
   currentUserId: string;
   summary: TeamSummary;
   admins: TeamMember[];
@@ -34,6 +39,8 @@ export interface TeamRequest {
   reviewedBy: string | null;
 }
 export interface TeamInvite extends TeamRequest {
+  adminRoleId: string | null;
+  adminRoleName: string;
   issuedAt: string | null;
   expiresAt: string;
   usedAt: string | null;
@@ -47,6 +54,8 @@ export interface TeamRecords<T> {
   pageSize: number;
 }
 export interface IssuedTeamInvite {
+  adminRoleId: string;
+  adminRoleName: string;
   requestId: string;
   name: string;
   email: string;

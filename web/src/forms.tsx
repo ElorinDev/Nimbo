@@ -199,11 +199,15 @@ export function ClientDialog({
   guilds,
   onClose,
   onSaved,
+  canEdit = true,
+  canAccess = true,
 }: {
   client?: Client;
   guilds: PortalGuild[];
   onClose: () => void;
   onSaved: () => Promise<void>;
+  canEdit?: boolean;
+  canAccess?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState(client?.guildIds ?? []);
@@ -217,10 +221,10 @@ export function ClientDialog({
   }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
     const body = {
-      ...Object.fromEntries(new FormData(event.currentTarget)),
-      guildIds: selected,
-      active,
+      ...fields,
+      ...(canAccess ? { guildIds: selected, active } : {}),
     };
     setBusy(true);
     setError("");
@@ -249,7 +253,11 @@ export function ClientDialog({
         <div>
           <span className="eyebrow">ADMINISTRAÇÃO</span>
           <h2 id="client-dialog-title">
-            {client ? "Editar cliente" : "Novo cliente"}
+            {client
+              ? canEdit || canAccess
+                ? "Detalhes e edição do cliente"
+                : "Detalhes do cliente"
+              : "Novo cliente"}
           </h2>
         </div>
         <button
@@ -304,6 +312,7 @@ export function ClientDialog({
           Nome
           <input
             name="name"
+            disabled={!canAccess}
             defaultValue={client?.name}
             placeholder="Nome do cliente"
             required
@@ -315,6 +324,7 @@ export function ClientDialog({
           Email de acesso
           <input
             name="email"
+            disabled={!canAccess}
             defaultValue={client?.email ?? ""}
             type="email"
             placeholder="cliente@exemplo.com"
@@ -324,7 +334,7 @@ export function ClientDialog({
             autoComplete="off"
           />
         </label>
-        <fieldset className="client-contact-fields">
+        <fieldset className="client-contact-fields" disabled={!canEdit}>
           <legend>Contato e identificação</legend>
           <div className="form-grid">
             <label>
@@ -371,7 +381,7 @@ export function ClientDialog({
             As observações são visíveis somente para a administração.
           </p>
         </fieldset>
-        {(!client || client.hasPassword) && (
+        {canAccess && (!client || client.hasPassword) && (
           <label>
             {client ? "Nova senha" : "Senha de acesso"}
             <input
@@ -389,7 +399,7 @@ export function ClientDialog({
             />
           </label>
         )}
-        {client && (
+        {client && canAccess && (
           <label className="checkbox-label">
             <input
               type="checkbox"
@@ -399,7 +409,10 @@ export function ClientDialog({
             Conta ativa
           </label>
         )}
-        <fieldset className="guild-checks" disabled={client?.discordLinked}>
+        <fieldset
+          className="guild-checks"
+          disabled={!canAccess || client?.discordLinked}
+        >
           <legend>Servidores do cliente</legend>
           {client?.discordLinked && (
             <p className="field-help">
@@ -451,7 +464,10 @@ export function ClientDialog({
           <button className="button secondary" type="button" onClick={onClose}>
             Cancelar
           </button>
-          <button className="button primary" disabled={busy}>
+          <button
+            className="button primary"
+            disabled={busy || (!canEdit && !canAccess)}
+          >
             {busy && <LoaderCircle className="spin" size={16} />}
             {client ? "Salvar cliente" : "Cadastrar cliente"}
           </button>

@@ -163,7 +163,11 @@ export function registerAccessRoutes(
   app.post("/api/auth/invite", async (request, response) => {
     adminArea(response);
     const invite = await accounts.preview(text(request.body?.token));
-    response.json({ name: invite.request.name, email: invite.request.email });
+    response.json({
+      name: invite.request.name,
+      email: invite.request.email,
+      adminRoleName: invite.adminRole!.name,
+    });
   });
   app.post("/api/auth/register", async (request, response) => {
     adminArea(response);
@@ -190,7 +194,13 @@ export function registerAccessRoutes(
   registerTeamRoutes(app, accounts);
   app.post("/api/admin-access/:id/approve", async (request, response) =>
     response.json(
-      await accounts.invite(admin(response), String(request.params.id)),
+      await accounts.invite(
+        admin(response),
+        String(request.params.id),
+        typeof request.body?.adminRoleId === "string"
+          ? request.body.adminRoleId
+          : undefined,
+      ),
     ),
   );
   app.post("/api/admin-access/:id/reject", async (request, response) => {

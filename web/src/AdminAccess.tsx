@@ -25,6 +25,8 @@ import type {
 import { api, errorMessage } from "./api";
 import { RecentActivity } from "./Activity";
 import { teamChanged } from "./team";
+import type { AdminAccess as Access } from "../../src/admin-permissions";
+import { Roles } from "./Roles";
 import {
   Members,
   Requests,
@@ -33,8 +35,9 @@ import {
   teamInitials,
 } from "./TeamRecords";
 
-type Tab = "members" | "requests" | "invites";
+type Tab = "members" | "requests" | "invites" | "roles";
 export type TeamAction = {
+  adminRoleId?: string | null;
   kind:
     | "approve"
     | "reject"
@@ -47,7 +50,8 @@ export type TeamAction = {
   name: string;
   email: string | null;
 };
-export function AdminAccess() {
+export function AdminAccess({ access }: { access: Access }) {
+  const administrator = access.fullAccess;
   const [data, setData] = useState<TeamOverview>(),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -75,7 +79,11 @@ export function AdminAccess() {
     teamChanged();
     await load();
   }
-  async function invitePerson(identity: { name: string; email: string }) {
+  async function invitePerson(identity: {
+    name: string;
+    email: string;
+    adminRoleId: string;
+  }) {
     const issued = await api<IssuedTeamInvite>(
       "/admin-access/invites",
       "POST",
@@ -101,6 +109,7 @@ export function AdminAccess() {
         await api<IssuedTeamInvite>(
           `/admin-access/${action.id}/approve`,
           "POST",
+          { adminRoleId: action.adminRoleId ?? "suporte" },
         ),
       );
       setNotice(
@@ -175,6 +184,16 @@ export function AdminAccess() {
       count: data?.summary.openInvites ?? 0,
       icon: Mail,
     },
+    ...(administrator
+      ? [
+          {
+            id: "roles" as const,
+            label: "Cargos",
+            count: data?.assignableRoles.length ?? 0,
+            icon: ShieldCheck,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="team-page">
@@ -217,13 +236,15 @@ export function AdminAccess() {
               </p>
             </div>
             <div className="team-intro-actions">
-              <button
-                className="button primary"
-                onClick={() => setShowInvite(true)}
-              >
-                <UserPlus size={17} />
-                Convidar administrador
-              </button>
+              {administrator && (
+                <button
+                  className="button primary"
+                  onClick={() => setShowInvite(true)}
+                >
+                  <UserPlus size={17} />
+                  Convidar membro
+                </button>
+              )}
               <button
                 className="button secondary"
                 disabled={loading}
@@ -241,7 +262,7 @@ export function AdminAccess() {
           <div className="team-metrics">
             {[
               {
-                label: "Administradores ativos",
+                label: "Membros ativos",
                 value: data.summary.active,
                 icon: UserCheck,
                 color: "green",
@@ -290,8 +311,8 @@ export function AdminAccess() {
                 </button>
               </div>
               <p>
-                {freshInvite.email} · Válido até{" "}
-                {teamDate(freshInvite.expiresAt)}.
+                {freshInvite.email} · Cargo: {freshInvite.adminRoleName} ·
+                Válido até {teamDate(freshInvite.expiresAt)}.
               </p>
               <p>
                 {freshInvite.emailSent
@@ -368,23 +389,29 @@ export function AdminAccess() {
           >
             {tab === "members" && <Members data={data} onDetail={setDetail} />}
             {tab === "requests" && (
-              <Requests revision={revision} onAction={setConfirm} />
+              <Requests
+                revision={revision}
+                onAction={setConfirm}
+                manage={administrator}
+              />
             )}
             {tab === "invites" && (
               <Invites
+                manage={administrator}
                 revision={revision}
                 onAction={setConfirm}
                 freshInvite={freshInvite}
                 onCopy={copyInvite}
               />
             )}
+            {tab === "roles" && administrator && <Roles onChanged={refresh} />}
           </section>
           <aside className="info-note team-footnote">
             <ShieldCheck size={19} />
             <p>
-              Contas administrativas têm acesso global ao portal. A própria
-              conta e o último administrador ativo são protegidos. Suspensões,
-              reativações e remoções ficam registradas em Atividades.
+              O cargo define as áreas e ações disponíveis. A própria conta e o
+              último Administrador ativo são protegidos. Suspensões, reativações
+              e remoções ficam registradas em Atividades.
             </p>
           </aside>
           {!data.mailReady && (
@@ -400,7 +427,16 @@ export function AdminAccess() {
           key={detail}
           id={detail}
           currentUserId={data.currentUserId}
-          activeCount={data.summary.active}
+          activeCount={data.administratorCount}
+          administrator={administrator}
+          roles={data.assignableRoles}
+          onRoleChanged={async () => {
+            setDetail(undefined);
+            setNotice(
+              "Cargo atualizado. As sessões do membro foram encerradas.",
+            );
+            await refresh();
+          }}
           onClose={() => setDetail(undefined)}
           onAction={(action) => {
             setDetail(undefined);
@@ -412,12 +448,16 @@ export function AdminAccess() {
         <ConfirmDialog
           key={`${confirm.kind}-${confirm.id}`}
           action={confirm}
+          roles={data?.assignableRoles ?? []}
           onClose={() => setConfirm(undefined)}
-          onConfirm={() => execute(confirm)}
+          onConfirm={(adminRoleId) =>
+            execute({ ...confirm, ...(adminRoleId ? { adminRoleId } : {}) })
+          }
         />
       )}
       {showInvite && (
         <InviteAdminDialog
+          roles={data?.assignableRoles ?? []}
           onClose={() => setShowInvite(false)}
           onGenerate={invitePerson}
         />
@@ -429,17 +469,26 @@ export function AdminAccess() {
 function InviteAdminDialog({
   onClose,
   onGenerate,
+  roles,
 }: {
+  roles: TeamOverview["assignableRoles"];
   onClose: () => void;
-  onGenerate: (identity: { name: string; email: string }) => Promise<void>;
+  onGenerate: (identity: {
+    name: string;
+    email: string;
+    adminRoleId: string;
+  }) => Promise<void>;
 }) {
   const [name, setName] = useState(""),
     [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [adminRoleId, setAdminRoleId] = useState(
+    roles.some((role) => role.id === "suporte") ? "suporte" : "",
+  );
   return (
     <Modal
-      title="Convidar administrador"
+      title="Convidar membro"
       titleId="team-invite-title"
       onClose={onClose}
       busy={busy}
@@ -454,7 +503,7 @@ function InviteAdminDialog({
           event.preventDefault();
           setBusy(true);
           setError("");
-          void onGenerate({ name, email })
+          void onGenerate({ name, email, adminRoleId })
             .catch((failure) => setError(errorMessage(failure)))
             .finally(() => setBusy(false));
         }}
@@ -470,7 +519,7 @@ function InviteAdminDialog({
             value={name}
             disabled={busy}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Nome do novo administrador"
+            placeholder="Nome do novo membro"
           />
         </label>
         <label>
@@ -487,12 +536,30 @@ function InviteAdminDialog({
             placeholder="pessoa@exemplo.com"
           />
         </label>
+        <label>
+          Cargo do convidado
+          <select
+            required
+            value={adminRoleId}
+            onChange={(event) => setAdminRoleId(event.target.value)}
+            disabled={busy}
+          >
+            <option value="" disabled>
+              Selecione um cargo
+            </option>
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <aside className="info-note team-invite-scope">
           <ShieldCheck size={19} />
           <p>
             O convite vale por 48 horas e permite um único cadastro com este
-            email. Após definir a senha, a pessoa terá acesso global à
-            administração do Nimbo.
+            email. Após definir a senha, a pessoa receberá as permissões do
+            cargo escolhido.
           </p>
         </aside>
         {error && (
@@ -575,7 +642,13 @@ function MemberDialog({
   activeCount,
   onClose,
   onAction,
+  administrator,
+  roles,
+  onRoleChanged,
 }: {
+  administrator: boolean;
+  roles: TeamOverview["assignableRoles"];
+  onRoleChanged: () => Promise<void>;
   id: string;
   currentUserId: string;
   activeCount: number;
@@ -584,11 +657,16 @@ function MemberDialog({
 }) {
   const [data, setData] = useState<TeamMemberDetail>(),
     [error, setError] = useState("");
+  const [selectedRole, setSelectedRole] = useState(""),
+    [savingRole, setSavingRole] = useState(false);
   useEffect(() => {
     let active = true;
     void api<TeamMemberDetail>(`/admin-access/accounts/${id}`)
       .then((value) => {
-        if (active) setData(value);
+        if (active) {
+          setData(value);
+          setSelectedRole(value.adminRoleId ?? "");
+        }
       })
       .catch((failure) => {
         if (active) setError(errorMessage(failure));
@@ -598,14 +676,16 @@ function MemberDialog({
     };
   }, [id]);
   const protectedAccount =
-    id === currentUserId || Boolean(data?.active && activeCount <= 1);
+    !administrator ||
+    id === currentUserId ||
+    Boolean(data?.active && data.fullAccess && activeCount <= 1);
   function act(kind: TeamAction["kind"]) {
     if (data)
       onAction({ kind, id: data.id, name: data.name, email: data.email });
   }
   return (
     <Modal
-      title="Detalhes do administrador"
+      title="Detalhes do membro"
       titleId="team-member-title"
       wide
       onClose={onClose}
@@ -618,7 +698,7 @@ function MemberDialog({
       {!data && !error && (
         <p className="team-list-loading">
           <LoaderCircle className="spin" size={20} />
-          Carregando administrador…
+          Carregando membro…
         </p>
       )}
       {data && (
@@ -642,7 +722,7 @@ function MemberDialog({
             </div>
             <div>
               <dt>Perfil de acesso</dt>
-              <dd>Administrador global</dd>
+              <dd>{data.adminRoleName}</dd>
             </div>
             <div>
               <dt>Cadastro</dt>
@@ -657,6 +737,58 @@ function MemberDialog({
               </dd>
             </div>
           </dl>
+          {administrator && (
+            <form
+              className="team-role-assignment"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSavingRole(true);
+                setError("");
+                void api(`/admin-access/accounts/${id}/role`, "PUT", {
+                  adminRoleId: selectedRole,
+                  confirm: true,
+                })
+                  .then(onRoleChanged)
+                  .catch((failure) => setError(errorMessage(failure)))
+                  .finally(() => setSavingRole(false));
+              }}
+            >
+              <label>
+                Cargo do membro
+                <select
+                  value={selectedRole}
+                  required
+                  disabled={id === currentUserId || savingRole}
+                  onChange={(event) => setSelectedRole(event.target.value)}
+                >
+                  <option value="" disabled>
+                    Selecione um cargo
+                  </option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="button primary"
+                disabled={
+                  id === currentUserId ||
+                  savingRole ||
+                  !selectedRole ||
+                  selectedRole === data.adminRoleId
+                }
+              >
+                {savingRole && <LoaderCircle size={16} className="spin" />}
+                Salvar cargo
+              </button>
+              <p className="field-help">
+                A alteração encerra as sessões do membro. O último Administrador
+                ativo permanece protegido.
+              </p>
+            </form>
+          )}
           <section className="team-detail-section">
             <h3>Permissões do perfil</h3>
             {!data.active && (
@@ -678,32 +810,34 @@ function MemberDialog({
             <h3>Últimas ações desta conta</h3>
             <RecentActivity events={data.events} />
           </section>
-          <div className="team-member-actions">
-            <button
-              className="button secondary"
-              disabled={protectedAccount}
-              title={
-                protectedAccount
-                  ? "A própria conta e o último administrador ativo são protegidos"
-                  : undefined
-              }
-              onClick={() => act(data.active ? "suspend" : "reactivate")}
-            >
-              {data.active ? <Pause size={16} /> : <Play size={16} />}
-              {data.active ? "Suspender acesso" : "Reativar acesso"}
-            </button>
-            <button
-              className="button danger-secondary"
-              disabled={protectedAccount}
-              onClick={() => act("remove")}
-            >
-              <Trash2 size={16} />
-              Remover acesso
-            </button>
-          </div>
-          {protectedAccount && (
+          {administrator && (
+            <div className="team-member-actions">
+              <button
+                className="button secondary"
+                disabled={protectedAccount}
+                title={
+                  protectedAccount
+                    ? "A própria conta e o último administrador ativo são protegidos"
+                    : undefined
+                }
+                onClick={() => act(data.active ? "suspend" : "reactivate")}
+              >
+                {data.active ? <Pause size={16} /> : <Play size={16} />}
+                {data.active ? "Suspender acesso" : "Reativar acesso"}
+              </button>
+              <button
+                className="button danger-secondary"
+                disabled={protectedAccount}
+                onClick={() => act("remove")}
+              >
+                <Trash2 size={16} />
+                Remover acesso
+              </button>
+            </div>
+          )}
+          {administrator && protectedAccount && (
             <p className="management-footnote">
-              A própria conta e o último administrador ativo não podem ser
+              A própria conta e o último Administrador ativo não podem ser
               suspensos ou removidos.
             </p>
           )}
@@ -716,14 +850,24 @@ function ConfirmDialog({
   action,
   onClose,
   onConfirm,
+  roles,
 }: {
+  roles: TeamOverview["assignableRoles"];
   action: TeamAction;
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (adminRoleId?: string) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false),
     [confirmed, setConfirmed] = useState(false),
     [error, setError] = useState("");
+  const [adminRoleId, setAdminRoleId] = useState(
+    roles.some((role) => role.id === action.adminRoleId)
+      ? action.adminRoleId!
+      : roles.some((role) => role.id === "suporte")
+        ? "suporte"
+        : "",
+  );
+  const choosingRole = action.kind === "approve" || action.kind === "renew";
   const descriptions: Record<
     TeamAction["kind"],
     { title: string; description: string; button: string }
@@ -731,7 +875,7 @@ function ConfirmDialog({
     approve: {
       title: "Aprovar acesso administrativo?",
       description:
-        "Será emitido um convite válido por 48 horas. Ao concluir o cadastro, esta pessoa terá acesso global à administração do Nimbo.",
+        "Será emitido um convite válido por 48 horas. Ao concluir o cadastro, esta pessoa receberá as permissões do cargo escolhido.",
       button: "Aprovar e gerar convite",
     },
     reject: {
@@ -753,19 +897,19 @@ function ConfirmDialog({
       button: "Revogar convite",
     },
     suspend: {
-      title: "Suspender administrador?",
+      title: "Suspender membro?",
       description:
         "O acesso será bloqueado imediatamente. As sessões e recuperações de senha serão revogadas. A senha e o histórico serão preservados para uma futura reativação.",
       button: "Suspender acesso",
     },
     reactivate: {
-      title: "Reativar administrador?",
+      title: "Reativar membro?",
       description:
-        "Esta pessoa poderá entrar novamente e usar as permissões globais de administração. As sessões anteriores continuarão encerradas.",
+        "Esta pessoa poderá entrar novamente com as permissões de seu cargo. As sessões anteriores continuarão encerradas.",
       button: "Reativar acesso",
     },
     remove: {
-      title: "Remover administrador?",
+      title: "Remover membro?",
       description:
         "As sessões, a senha e as recuperações serão revogadas. A conta sairá da equipe, preservando seu histórico de operações.",
       button: "Remover acesso",
@@ -784,6 +928,26 @@ function ConfirmDialog({
         <span>{action.email ?? "Email não informado"}</span>
       </div>
       <p>{content.description}</p>
+      {choosingRole && (
+        <label>
+          Cargo do convite
+          <select
+            value={adminRoleId}
+            required
+            onChange={(event) => setAdminRoleId(event.target.value)}
+            disabled={busy}
+          >
+            <option value="" disabled>
+              Selecione um cargo
+            </option>
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {action.kind === "remove" && (
         <label className="checkbox-label remove-confirm">
           <input
@@ -806,11 +970,15 @@ function ConfirmDialog({
         </button>
         <button
           className={`button ${["remove", "suspend", "revoke", "reject"].includes(action.kind) ? "danger-primary" : "primary"}`}
-          disabled={busy || (action.kind === "remove" && !confirmed)}
+          disabled={
+            busy ||
+            (choosingRole && !adminRoleId) ||
+            (action.kind === "remove" && !confirmed)
+          }
           onClick={() => {
             setBusy(true);
             setError("");
-            void onConfirm()
+            void onConfirm(choosingRole ? adminRoleId : undefined)
               .catch((failure) => setError(errorMessage(failure)))
               .finally(() => setBusy(false));
           }}

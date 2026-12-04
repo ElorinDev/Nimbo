@@ -17,6 +17,7 @@ import type {
   Overview,
 } from "../../src/portal/contracts";
 import { api, apiBase, errorMessage } from "./api";
+import { can } from "../../src/admin-permissions";
 
 const money = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -209,6 +210,7 @@ export function Billing({
   onChanged: () => Promise<void>;
 }) {
   const admin = overview.user.role === "ADMIN";
+  const access = overview.user.adminAccess;
   const [data, setData] = useState<BillingOverview>();
   const [guildId, setGuildId] = useState(overview.guilds[0]?.id ?? "");
   const [edit, setEdit] = useState<BillingPlan | null | undefined>();
@@ -412,7 +414,7 @@ export function Billing({
                   : "Cada assinatura vale para um servidor. Cobrança recorrente em reais."}
               </p>
             </div>
-            {admin && (
+            {admin && can(access, "PLANS_CREATE") && (
               <button className="button primary" onClick={() => setEdit(null)}>
                 <Plus size={17} />
                 Novo plano
@@ -481,12 +483,14 @@ export function Billing({
                     ))}
                 </ul>
                 {admin ? (
-                  <button
-                    className="button secondary"
-                    onClick={() => setEdit(plan)}
-                  >
-                    Configurar plano
-                  </button>
+                  can(access, "PLANS_EDIT") ? (
+                    <button
+                      className="button secondary"
+                      onClick={() => setEdit(plan)}
+                    >
+                      Configurar plano
+                    </button>
+                  ) : null
                 ) : plan.code === "FREE" ? (
                   <span className="plan-free-note">
                     Disponível sem assinatura
@@ -622,30 +626,33 @@ export function Billing({
                                 Pagar
                               </a>
                             )}
-                            <button
-                              className="button small secondary"
-                              disabled={
-                                Boolean(busy) ||
-                                !data.ready ||
-                                row.status === "FAILED"
-                              }
-                              onClick={() =>
-                                void action(
-                                  row.id,
-                                  async () => {
-                                    await api(
-                                      `/billing/subscriptions/${row.id}/sync`,
-                                      "POST",
-                                    );
-                                  },
-                                  "Cobrança consultada no Mercado Pago.",
-                                )
-                              }
-                            >
-                              <RefreshCw size={14} />
-                              Atualizar cobrança
-                            </button>
-                            {row.canCancel &&
+                            {(!admin || can(access, "SUBSCRIPTIONS_SYNC")) && (
+                              <button
+                                className="button small secondary"
+                                disabled={
+                                  Boolean(busy) ||
+                                  !data.ready ||
+                                  row.status === "FAILED"
+                                }
+                                onClick={() =>
+                                  void action(
+                                    row.id,
+                                    async () => {
+                                      await api(
+                                        `/billing/subscriptions/${row.id}/sync`,
+                                        "POST",
+                                      );
+                                    },
+                                    "Cobrança consultada no Mercado Pago.",
+                                  )
+                                }
+                              >
+                                <RefreshCw size={14} />
+                                Atualizar cobrança
+                              </button>
+                            )}
+                            {(!admin || can(access, "SUBSCRIPTIONS_CANCEL")) &&
+                              row.canCancel &&
                               !["CANCELLED", "FAILED"].includes(row.status) && (
                                 <button
                                   className="button small secondary"
@@ -671,7 +678,7 @@ export function Billing({
                 </p>
               </div>
             )}
-            {cancelId && (
+            {cancelId && (!admin || can(access, "SUBSCRIPTIONS_CANCEL")) && (
               <div
                 className="cancel-confirmation"
                 role="group"

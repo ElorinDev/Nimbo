@@ -100,6 +100,7 @@ before(async () => {
       name: "Marina Suporte",
       email: "marina@nimbo.test",
       role: "ADMIN",
+      adminRoleId: "administrador",
       credential: { create: { passwordHash: await hashPassword(password) } },
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
@@ -208,7 +209,7 @@ test("resumo, membros e detalhes mostram o último acesso sem expor credenciais"
   assert.ok(!overview.data.admins.some((row) => row.id === removedId));
   const detail = await request(`/admin/admin-access/accounts/${memberId}`);
   assert.equal(detail.status, 200);
-  assert.equal(detail.data.permissions.length, 6);
+  assert.ok(detail.data.permissions.includes("Gerenciar e atribuir cargos"));
   assert.ok(detail.data.events.every((event) => event.authorId === memberId));
   assert.ok(
     !JSON.stringify([overview.data, detail.data]).includes("passwordHash"),
@@ -733,6 +734,7 @@ test("suspensões simultâneas preservam um administrador ativo e impedem ação
     data: {
       name: "Segundo administrador",
       role: "ADMIN",
+      adminRoleId: "administrador",
       sessions: {
         create: { tokenHash: session.hash, expiresAt: session.expiresAt },
       },
