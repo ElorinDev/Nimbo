@@ -1166,6 +1166,25 @@ legend {
 .team-intro > div {
   flex: 1;
 }
+.team-intro > .team-intro-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.team-invite-description {
+  color: #61758f;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 22px;
+}
+.team-invite-scope {
+  margin: 0;
+}
+.team-invite-form label {
+  font-size: 14px;
+}
 .team-intro h2 {
   margin: 8px 0;
   font-size: 22px;
@@ -1552,6 +1571,12 @@ legend {
   .team-intro > button {
     margin-left: 66px;
   }
+  .team-intro > .team-intro-actions {
+    margin-left: 66px;
+    flex-basis: calc(100% - 66px);
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 600px) {
   .team-intro {
@@ -1567,6 +1592,11 @@ legend {
   .team-intro > button {
     margin: 4px 0 0;
     width: 100%;
+  }
+  .team-intro > .team-intro-actions {
+    margin-left: 0;
+    flex-basis: 100%;
+    flex-direction: column;
   }
   .team-metrics {
     gap: 10px;
