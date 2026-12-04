@@ -166,6 +166,80 @@ test("consulta de versões usa cache e indisponibilidade não fabrica atualizaç
   );
 });
 
+test("consulta automática descobre uma versão publicada após o login sem verificação manual", async () => {
+  let clock = Date.now(),
+    published = false,
+    requests = 0;
+  const service = new UpdateService(
+    root,
+    async () => {
+      requests++;
+      return published ? release : null;
+    },
+    () => clock,
+  );
+  Object.defineProperty(service, "installed", { value: "v0.3.0" });
+  assert.equal((await service.status(true)).available, false);
+  published = true;
+  clock += 119999;
+  assert.equal((await service.status()).available, false);
+  assert.equal(requests, 1);
+  clock++;
+  const discovered = await service.status();
+  assert.equal(discovered.available, true);
+  assert.equal(discovered.latest?.tag, release.tag);
+  assert.equal(requests, 2);
+  assert.equal(discovered.checkedAt, new Date(clock).toISOString());
+});
+
+test("consultas automáticas simultâneas compartilham a verificação e preservam o aviso durante falhas", async () => {
+  let clock = Date.now(),
+    fail = false,
+    requests = 0,
+    complete: () => void = () => {};
+  const service = new UpdateService(
+    root,
+    async () => {
+      requests++;
+      await new Promise<void>((done) => {
+        complete = done;
+      });
+      if (fail) throw new Error("Fonte temporariamente indisponível");
+      return release;
+    },
+    () => clock,
+  );
+  Object.defineProperty(service, "installed", { value: "v0.3.0" });
+  const first = Promise.all([
+    service.status(),
+    service.status(),
+    service.status(),
+  ]);
+  assert.equal(requests, 1);
+  complete();
+  assert.ok((await first).every((item) => item.available));
+  clock += 120000;
+  fail = true;
+  const retry = Promise.all([service.status(), service.status()]);
+  assert.equal(requests, 2);
+  complete();
+  const failures = await retry;
+  assert.ok(
+    failures.every(
+      (item) =>
+        item.available && item.latest?.tag === release.tag && item.checkError,
+    ),
+  );
+  await service.status();
+  assert.equal(requests, 2);
+  clock += 120000;
+  fail = false;
+  const recovered = service.status();
+  complete();
+  assert.equal((await recovered).checkError, null);
+  assert.equal(requests, 3);
+});
+
 test("extração rejeita configuração privada e caminhos fora da instalação", async () => {
   const source = mkdtempSync(join(root, "package-"));
   writeFileSync(join(source, ".env"), "segredo de fixture");

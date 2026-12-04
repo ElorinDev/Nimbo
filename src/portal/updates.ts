@@ -42,6 +42,7 @@ export class UpdateService implements PortalUpdates {
   constructor(
     readonly home = process.env.NIMBO_HOME ?? process.cwd(),
     private readonly source = latestRelease,
+    private readonly now = Date.now,
   ) {
     this.installed =
       process.env.NIMBO_RELEASE_TAG ??
@@ -50,20 +51,20 @@ export class UpdateService implements PortalUpdates {
   }
   async status(force = false): Promise<UpdateStatus> {
     if (
-      (force || !this.cache || Date.now() - this.cache.at > 5 * 60000) &&
+      (force || !this.cache || this.now() - this.cache.at >= 2 * 60000) &&
       !existsSync(lockPath(this.home))
     ) {
       if (!this.checking)
         this.checking = this.source()
           .then((release) => {
-            this.cache = { release, at: Date.now() };
+            this.cache = { release, at: this.now() };
             this.checkError = null;
           })
           .catch(() => {
             // Também limita as tentativas em caso de indisponibilidade ou limite da API.
             this.cache = {
               release: this.cache?.release ?? null,
-              at: Date.now(),
+              at: this.now(),
             };
             this.checkError =
               "Não foi possível verificar novas versões. Tente novamente mais tarde.";

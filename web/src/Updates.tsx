@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -40,39 +40,69 @@ export function useUpdates(enabled: boolean) {
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const refresh = useCallback(
-    async (force = false) => {
-      if (!enabled) return;
+    (force = false): Promise<void> => {
+      if (!enabled) return Promise.resolve();
+      if (inFlight.current) return inFlight.current;
       if (force) setChecking(true);
-      try {
-        setStatus(
-          await api<UpdateStatus>(
-            force ? "/updates/check" : "/updates",
-            force ? "POST" : "GET",
-          ),
-        );
-        setError("");
-        setReconnecting(false);
-      } catch (failure) {
-        setReconnecting(true);
-        if (force) setError(errorMessage(failure));
-      } finally {
-        if (force) setChecking(false);
-      }
+      const request = api<UpdateStatus>(
+        force ? "/updates/check" : "/updates",
+        force ? "POST" : "GET",
+      )
+        .then((result) => {
+          if (!enabledRef.current) return;
+          setStatus(result);
+          setError("");
+          setReconnecting(false);
+        })
+        .catch((failure) => {
+          if (!enabledRef.current) return;
+          setReconnecting(true);
+          if (force) setError(errorMessage(failure));
+        })
+        .finally(() => {
+          inFlight.current = null;
+          if (enabledRef.current && force) setChecking(false);
+        });
+      inFlight.current = request;
+      return request;
     },
     [enabled],
   );
   useEffect(() => {
-    if (enabled) void refresh();
+    if (enabled) void refresh(true);
+    else {
+      setStatus(undefined);
+      setError("");
+      setChecking(false);
+      setReconnecting(false);
+    }
   }, [enabled, refresh]);
   useEffect(() => {
     if (!enabled) return;
     const timer = window.setInterval(
       () => void refresh(),
-      status?.busy || reconnecting ? 2500 : 60000,
+      status?.busy || reconnecting ? 2500 : 30000,
     );
     return () => window.clearInterval(timer);
   }, [enabled, refresh, status?.busy, reconnecting]);
+  useEffect(() => {
+    if (!enabled) return;
+    const resume = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    window.addEventListener("focus", resume);
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [enabled, refresh]);
   return { status, error, checking, reconnecting, refresh };
 }
 
@@ -338,7 +368,8 @@ export function Updates({
             )}
           </section>
           <p className="update-caption">
-            Fonte: ElorinDev/Nimbo ·{" "}
+            Verificação automática ao entrar e durante o uso do portal. Fonte:
+            ElorinDev/Nimbo ·{" "}
             {status.checkedAt
               ? `Última verificação: ${date(status.checkedAt)}`
               : "Verificação pendente"}
