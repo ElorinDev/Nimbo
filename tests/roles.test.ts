@@ -271,6 +271,14 @@ test("migrações preservam o controle completo em Administrador, separam Gerên
         .get().role,
       "suporte",
     );
+    previous.exec(
+      readFileSync(
+        resolve(
+          "prisma/migrations/20261204220000_customer_support/migration.sql",
+        ),
+        "utf8",
+      ),
+    );
     const permissions = (id: string) =>
       previous
         .prepare(

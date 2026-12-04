@@ -19,6 +19,7 @@ import {
   Settings2,
   ShieldCheck,
   Users,
+  Headphones,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -27,6 +28,7 @@ import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
 import { ActivityPage, RecentActivity } from "./Activity";
 import { AdminAccess } from "./AdminAccess";
+import { Support } from "./Support";
 import { useTeamSummary } from "./team";
 import { can } from "../../src/admin-permissions";
 import { DiscordConnection } from "./DiscordConnection";
@@ -47,8 +49,10 @@ type Page =
   | "account"
   | "billing"
   | "team"
+  | "support"
   | "updates";
 const pageNames: Record<Page, string> = {
+  support: "Suporte",
   updates: "Atualizações",
   team: "Equipe administrativa",
   billing: "Planos e cobrança",
@@ -60,6 +64,7 @@ const pageNames: Record<Page, string> = {
   account: "Minha conta",
 };
 const descriptions: Record<Page, string> = {
+  support: "Acompanhe suas solicitações e converse com a equipe do Nimbo.",
   updates: "Gerencie as versões do bot e do portal com segurança.",
   team: "Gerencie membros, solicitações e convites administrativos.",
   billing: "Planos por servidor, com acesso Free e assinatura Premium.",
@@ -223,6 +228,7 @@ export function Dashboard({
     (target === "billing" && can(access, "BILLING_VIEW")) ||
     (target === "activity" && can(access, "ACTIVITY_VIEW")) ||
     (target === "team" && can(access, "TEAM_VIEW")) ||
+    (target === "support" && can(access, "SUPPORT_VIEW")) ||
     (target === "updates" && can(access, "UPDATES_VIEW"));
   const updates = useUpdates(admin && can(access, "UPDATES_VIEW"));
   const team = useTeamSummary(admin && can(access, "TEAM_VIEW"));
@@ -233,13 +239,19 @@ export function Dashboard({
     if (!admin && page === "updates") window.location.hash = "overview";
   }, [admin, page]);
   const pageTitle =
-    admin && page === "servers" ? "Servidores clientes" : pageNames[page];
+    admin && page === "servers"
+      ? "Servidores clientes"
+      : admin && page === "support"
+        ? "Atendimento"
+        : pageNames[page];
   const pageDescription =
     admin && page === "overview"
       ? "Clientes, proprietários e planos das comunidades atendidas pelo Nimbo."
       : admin && page === "servers"
         ? "Acompanhe os planos Free e Premium e os proprietários dos servidores."
-        : descriptions[page];
+        : admin && page === "support"
+          ? "Solicitações dos clientes, responsáveis e situações dos atendimentos."
+          : descriptions[page];
   const editClient = (client: Overview["clients"][number]) => {
     setEditingClient(client);
     setShowClient(true);
@@ -271,6 +283,7 @@ export function Dashboard({
     { page: "servers", icon: Server },
     { page: "commands", icon: Settings2 },
     { page: "billing", icon: CreditCard },
+    ...(!admin ? [{ page: "support" as const, icon: Headphones }] : []),
   ];
   const filteredGuilds =
     data?.guilds.filter((item) =>
@@ -336,6 +349,7 @@ export function Dashboard({
               {(
                 [
                   { page: "clients", label: "Clientes", icon: Users },
+                  { page: "support", label: "Atendimento", icon: Headphones },
                   { page: "team", label: "Equipe", icon: ShieldCheck },
                   { page: "activity", label: "Atividades", icon: Activity },
                   {
@@ -514,6 +528,7 @@ export function Dashboard({
                       [
                         "servers",
                         "clients",
+                        "support",
                         "billing",
                         "team",
                         "activity",
@@ -527,7 +542,9 @@ export function Dashboard({
                           key={target}
                           href={`#${target}`}
                         >
-                          {pageNames[target]}
+                          {target === "support"
+                            ? "Atendimento"
+                            : pageNames[target]}
                         </a>
                       ))}
                   </div>
@@ -859,6 +876,9 @@ export function Dashboard({
                 <Billing overview={data} onChanged={refresh} />
               )}
               {page === "activity" && <ActivityPage />}
+              {page === "support" && allowed(page) && (
+                <Support overview={data} />
+              )}
               {page === "account" && (
                 <>
                   <DiscordConnection data={data} account />

@@ -52,6 +52,21 @@ export const adminPermissions = [
   },
   { code: "TEAM_VIEW", name: "Consultar a equipe", group: "Equipe" },
   {
+    code: "SUPPORT_VIEW",
+    name: "Consultar atendimentos e anotações internas",
+    group: "Atendimento",
+  },
+  {
+    code: "SUPPORT_REPLY",
+    name: "Assumir e atender os próprios chamados",
+    group: "Atendimento",
+  },
+  {
+    code: "SUPPORT_ASSIGN",
+    name: "Distribuir chamados e gerenciar situações",
+    group: "Atendimento",
+  },
+  {
     code: "TEAM_MANAGE",
     name: "Convidar e gerenciar membros",
     group: "Equipe",
@@ -89,4 +104,6 @@ export const permissionDependencies: Partial<
   SUBSCRIPTIONS_CANCEL: "BILLING_VIEW",
   ACTIVITY_EXPORT: "ACTIVITY_VIEW",
   UPDATES_APPLY: "UPDATES_VIEW",
+  SUPPORT_REPLY: "SUPPORT_VIEW",
+  SUPPORT_ASSIGN: "SUPPORT_VIEW",
 };
