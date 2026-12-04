@@ -5,7 +5,6 @@ import {
   Check,
   Clock3,
   GitBranch,
-  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { api, errorMessage } from "./api";
@@ -38,7 +37,6 @@ const date = (value: string) => new Date(value).toLocaleString("pt-BR");
 export function useUpdates(enabled: boolean) {
   const [status, setStatus] = useState<UpdateStatus>();
   const [error, setError] = useState("");
-  const [checking, setChecking] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const inFlight = useRef<Promise<void> | null>(null);
   const enabledRef = useRef(enabled);
@@ -47,7 +45,6 @@ export function useUpdates(enabled: boolean) {
     (force = false): Promise<void> => {
       if (!enabled) return Promise.resolve();
       if (inFlight.current) return inFlight.current;
-      if (force) setChecking(true);
       const request = api<UpdateStatus>(
         force ? "/updates/check" : "/updates",
         force ? "POST" : "GET",
@@ -65,7 +62,6 @@ export function useUpdates(enabled: boolean) {
         })
         .finally(() => {
           inFlight.current = null;
-          if (enabledRef.current && force) setChecking(false);
         });
       inFlight.current = request;
       return request;
@@ -77,7 +73,6 @@ export function useUpdates(enabled: boolean) {
     else {
       setStatus(undefined);
       setError("");
-      setChecking(false);
       setReconnecting(false);
     }
   }, [enabled, refresh]);
@@ -103,7 +98,7 @@ export function useUpdates(enabled: boolean) {
       document.removeEventListener("visibilitychange", resume);
     };
   }, [enabled, refresh]);
-  return { status, error, checking, reconnecting, refresh };
+  return { status, error, reconnecting, refresh };
 }
 
 export function UpdateNotice({ status }: { status: UpdateStatus | undefined }) {
@@ -164,7 +159,7 @@ export function Updates({
   state: ReturnType<typeof useUpdates>;
   canApply?: boolean;
 }) {
-  const { status, checking, reconnecting, refresh } = state;
+  const { status, reconnecting, refresh } = state;
   const [confirm, setConfirm] = useState(false),
     [applying, setApplying] = useState(false),
     [error, setError] = useState("");
@@ -203,14 +198,6 @@ export function Updates({
             todos os seus servidores.
           </p>
         </div>
-        <button
-          className="button secondary"
-          disabled={checking || status?.busy}
-          onClick={() => void refresh(true)}
-        >
-          <RefreshCw size={16} className={checking ? "spin" : ""} />
-          {checking ? "Verificando…" : "Verificar versões"}
-        </button>
       </section>
       {(error || state.error) && (
         <div className="form-error" role="alert">
@@ -332,13 +319,9 @@ export function Updates({
                 <h2>Acompanhamento</h2>
                 <Job job={currentJob} details />
                 {currentJob.phase === "COMPLETE" && (
-                  <button
-                    className="button secondary"
-                    onClick={() => window.location.reload()}
-                  >
-                    <RefreshCw size={16} />
-                    Recarregar painel atualizado
-                  </button>
+                  <p>
+                    Para carregar a interface da nova versão, reabra o portal.
+                  </p>
                 )}
               </section>
             )}

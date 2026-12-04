@@ -147,7 +147,7 @@ export function Support({ overview }: { overview: Overview }) {
       if (id !== null)
         await readDetail(id).catch(() =>
           setError(
-            "Alteração salva. Atualize a conversa para carregar o resultado.",
+            "Alteração salva. A conversa será consultada novamente automaticamente.",
           ),
         );
       return true;
@@ -333,14 +333,6 @@ export function Support({ overview }: { overview: Overview }) {
                 {loading && data && " · Atualizando"}
               </span>
             </div>
-            <button
-              className="icon-button"
-              aria-label="Atualizar chamados"
-              disabled={loading}
-              onClick={() => setRevision((value) => value + 1)}
-            >
-              <RefreshCw size={18} className={loading ? "spin" : ""} />
-            </button>
           </header>
           {data?.tickets.map((ticket) => (
             <button

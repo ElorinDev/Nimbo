@@ -13,7 +13,6 @@ import {
   Menu,
   Plus,
   Radio,
-  RefreshCw,
   Search,
   Server,
   Settings2,
@@ -180,17 +179,13 @@ export function Dashboard({
     useState<Overview["clients"][number]>();
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
-    setRefreshing(true);
     try {
       setData(await api<Overview>("/overview"));
       setError("");
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) onLogout();
       else setError(errorMessage(failure));
-    } finally {
-      setRefreshing(false);
     }
   }, [onLogout]);
   useEffect(() => {
@@ -468,17 +463,6 @@ export function Dashboard({
               <p>{pageDescription}</p>
             </div>
             <div className="page-actions">
-              {!["activity", "team", "updates"].includes(page) && (
-                <button
-                  className="button secondary refresh-button"
-                  aria-label="Atualizar"
-                  onClick={() => void refresh()}
-                  disabled={refreshing}
-                >
-                  <RefreshCw size={16} className={refreshing ? "spin" : ""} />
-                  <span>Atualizar</span>
-                </button>
-              )}
               {page === "clients" && admin && can(access, "CLIENTS_CREATE") && (
                 <button
                   className="button primary"
