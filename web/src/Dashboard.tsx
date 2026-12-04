@@ -27,6 +27,7 @@ import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
 import { ActivityPage, RecentActivity } from "./Activity";
 import { AdminAccess } from "./AdminAccess";
+import { useTeamSummary } from "./team";
 import { DiscordConnection } from "./DiscordConnection";
 import { Billing } from "./Billing";
 import { AccountForm, ClientDialog, SettingsForm } from "./forms";
@@ -59,7 +60,7 @@ const pageNames: Record<Page, string> = {
 };
 const descriptions: Record<Page, string> = {
   updates: "Gerencie as versões do bot e do portal com segurança.",
-  team: "Aprove solicitações e convide pessoas para administrar o Nimbo.",
+  team: "Gerencie membros, solicitações e convites administrativos.",
   billing: "Planos por servidor, com acesso Free e assinatura Premium.",
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
   servers: "Suas comunidades conectadas ao Nimbo.",
@@ -208,6 +209,7 @@ export function Dashboard({
 
   const admin = user.role === "ADMIN";
   const updates = useUpdates(admin);
+  const team = useTeamSummary(admin);
   useEffect(() => {
     if (!admin && page === "updates") window.location.hash = "overview";
   }, [admin, page]);
@@ -320,6 +322,14 @@ export function Dashboard({
               >
                 <ShieldCheck size={19} />
                 Equipe
+                {Boolean(team?.pending) && (
+                  <span
+                    className="nav-count team-nav-count"
+                    aria-label={`${team!.pending} ${team!.pending === 1 ? "solicitação pendente" : "solicitações pendentes"}`}
+                  >
+                    {team!.pending}
+                  </span>
+                )}
               </a>
               <a
                 href="#activity"
