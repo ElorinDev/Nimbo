@@ -306,25 +306,31 @@ export function AdminServers({
           clientes em seus próprios painéis.
         </p>
       </aside>
-      <div className="list-toolbar">
-        <label className="search-field">
-          <Search size={18} />
-          <input
-            aria-label="Buscar servidores clientes"
-            placeholder="Servidor, proprietário, cliente ou ID…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+      <div className="list-toolbar management-filters">
+        <label>
+          <span>Buscar servidor</span>
+          <span className="search-field">
+            <Search size={18} />
+            <input
+              aria-label="Buscar servidores clientes"
+              placeholder="Servidor, proprietário, cliente ou ID…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </span>
         </label>
-        <select
-          aria-label="Filtrar servidores por plano"
-          value={plan}
-          onChange={(event) => setPlan(event.target.value)}
-        >
-          <option value="all">Todos os planos</option>
-          <option value="free">Somente Free</option>
-          <option value="premium">Somente Premium</option>
-        </select>
+        <label>
+          <span>Plano</span>
+          <select
+            aria-label="Filtrar servidores por plano"
+            value={plan}
+            onChange={(event) => setPlan(event.target.value)}
+          >
+            <option value="all">Todos os planos</option>
+            <option value="free">Somente Free</option>
+            <option value="premium">Somente Premium</option>
+          </select>
+        </label>
       </div>
       <section className="panel management-table">
         <div className="section-heading">
@@ -374,32 +380,40 @@ export function AdminClients({
     actualPage = Math.min(page, pages);
   return (
     <div className="admin-clients-page">
-      <div className="list-toolbar">
-        <label className="search-field">
-          <Search size={18} />
-          <input
-            aria-label="Buscar cliente"
-            placeholder="Nome, email, Discord, telefone ou ID…"
-            value={query}
+      <div className="list-toolbar management-filters">
+        <label>
+          <span>Buscar cliente</span>
+          <span className="search-field">
+            <Search size={18} />
+            <input
+              aria-label="Buscar cliente"
+              placeholder="Nome, email, Discord, telefone ou ID…"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+            />
+          </span>
+        </label>
+        <label>
+          <span>Situação</span>
+          <select
+            aria-label="Filtrar clientes por estado"
+            value={status}
             onChange={(event) => {
-              setQuery(event.target.value);
+              setStatus(event.target.value);
               setPage(1);
             }}
-          />
+          >
+            <option value="all">Todos os clientes</option>
+            <option value="active">Contas ativas</option>
+            <option value="inactive">Contas suspensas</option>
+          </select>
         </label>
-        <select
-          aria-label="Filtrar clientes por estado"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="all">Todos os clientes</option>
-          <option value="active">Contas ativas</option>
-          <option value="inactive">Contas suspensas</option>
-        </select>
-        <span className="muted">{filtered.length} clientes</span>
+        <span className="management-filter-count" role="status">
+          {filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}
+        </span>
       </div>
       <div className="customer-list">
         {filtered
