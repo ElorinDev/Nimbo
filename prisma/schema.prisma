@@ -29,6 +29,7 @@ model Guild {
   subscriptions     Subscription[]
   subscriptionLease SubscriptionLease?
   profile           GuildProfile?
+  supportTickets    SupportTicket[]
 
   @@map("guilds")
 }
@@ -53,6 +54,9 @@ model User {
   removedAt        DateTime?            @map("removed_at")
   adminRoleId      String?              @map("admin_role_id")
   adminRole        AdminRole?           @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
+  supportRequests  SupportTicket[]       @relation("SupportClient")
+  supportAssigned  SupportTicket[]       @relation("SupportAssignee")
+  supportMessages  SupportMessage[]
 
   @@index([adminRoleId])
   @@map("users")
@@ -353,4 +357,67 @@ model UserBillingContact {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_billing_contacts")
+}
+
+model SupportCategory {
+  code    String          @id
+  name    String
+  tickets SupportTicket[]
+
+  @@map("support_categories")
+}
+
+model SupportStatus {
+  code    String          @id
+  name    String
+  tickets SupportTicket[]
+
+  @@map("support_statuses")
+}
+
+model SupportTicket {
+  id           Int             @id @default(autoincrement())
+  clientId     String          @map("client_id")
+  guildId      String?         @map("guild_id")
+  assigneeId   String?         @map("assignee_id")
+  categoryCode String          @map("category_code")
+  statusCode   String          @default("OPEN") @map("status_code")
+  subject      String
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  resolvedAt   DateTime?       @map("resolved_at")
+  client       User            @relation("SupportClient", fields: [clientId], references: [id], onDelete: Restrict)
+  guild        Guild?          @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  assignee     User?           @relation("SupportAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  category     SupportCategory @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  status       SupportStatus   @relation(fields: [statusCode], references: [code], onDelete: Restrict)
+  messages     SupportMessage[]
+
+  @@index([clientId, updatedAt])
+  @@index([assigneeId, statusCode])
+  @@index([guildId])
+  @@index([categoryCode])
+  @@index([statusCode, updatedAt])
+  @@map("support_tickets")
+}
+
+enum SupportMessageKind {
+  PUBLIC
+  INTERNAL
+}
+
+model SupportMessage {
+  id        Int                @id @default(autoincrement())
+  ticketId  Int                @map("ticket_id")
+  authorId  String             @map("author_id")
+  kind      SupportMessageKind @default(PUBLIC)
+  body      String
+  createdAt DateTime           @default(now()) @map("created_at")
+  ticket    SupportTicket      @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  author    User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, id])
+  @@index([authorId])
+  @@map("support_messages")
 }

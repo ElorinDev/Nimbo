@@ -87,6 +87,24 @@ export function authorizeAdmin(request: Request, access: AdminAccess) {
     require("ROLES_MANAGE");
     return;
   }
+  if (
+    method === "GET" &&
+    (path === "/support" || /^\/support\/\d+(\/messages)?$/u.test(path))
+  ) {
+    require("SUPPORT_VIEW");
+    return;
+  }
+  if (
+    method === "POST" &&
+    /^\/support\/\d+\/(messages|notes|claim)$/u.test(path)
+  ) {
+    require("SUPPORT_REPLY");
+    return;
+  }
+  if (method === "PATCH" && /^\/support\/\d+$/u.test(path)) {
+    require("SUPPORT_VIEW");
+    return; // A ficha valida responsável, situação e escopo dentro da transação.
+  }
   if (path.startsWith("/admin-access")) {
     require(method === "GET" ? "TEAM_VIEW" : "TEAM_MANAGE");
     return;

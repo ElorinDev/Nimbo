@@ -40,6 +40,7 @@ import { registerActivityRoutes } from "./activity.js";
 import { accessFor, authorizeAdmin, portalUser } from "./authorization.js";
 import { can } from "../admin-permissions.js";
 import { registerRoleRoutes } from "./roles.js";
+import { registerSupportRoutes } from "./support.js";
 
 export interface PortalOptions {
   database: PrismaClient;
@@ -905,6 +906,9 @@ export function createPortalApp(options: PortalOptions) {
   });
   registerAccessRoutes(app, discord, accounts);
   registerRoleRoutes(app, database);
+  registerSupportRoutes(app, database, (user, guildId) =>
+    discord.authorize(user, guildId),
+  );
   registerActivityRoutes(app, database, (user) => discord.synchronize(user));
   registerUpdateRoutes(app, database, options.updates);
   registerBillingRoutes(app, billing);
