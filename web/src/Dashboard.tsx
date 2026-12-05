@@ -344,9 +344,9 @@ export function Dashboard({
               {(
                 [
                   { page: "clients", label: "Clientes", icon: Users },
-                  { page: "support", label: "Atendimento", icon: Headphones },
                   { page: "team", label: "Equipe", icon: ShieldCheck },
                   { page: "activity", label: "Atividades", icon: Activity },
+                  { page: "support", label: "Atendimento", icon: Headphones },
                   {
                     page: "updates",
                     label: "Atualizações",
@@ -512,10 +512,10 @@ export function Dashboard({
                       [
                         "servers",
                         "clients",
-                        "support",
                         "billing",
                         "team",
                         "activity",
+                        "support",
                         "updates",
                       ] as const
                     )
