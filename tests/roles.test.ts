@@ -286,6 +286,14 @@ test("migrações preservam o controle completo em Administrador, separam Gerên
         )
         .all(id)
         .map((row) => row.code);
+    previous.exec(
+      readFileSync(
+        resolve(
+          "prisma/migrations/20261205150000_premium_recovery/migration.sql",
+        ),
+        "utf8",
+      ),
+    );
     assert.deepEqual(
       permissions("administrador"),
       adminPermissions.map((item) => item.code).sort(),

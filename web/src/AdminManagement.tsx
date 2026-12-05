@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import type { Overview, PortalGuild } from "../../src/portal/contracts";
 import { RecentActivity } from "./Activity";
+import { can } from "../../src/admin-permissions";
+import { PremiumRecovery } from "./PremiumRecovery";
 
 type Customer = Overview["clients"][number];
 const date = (value: string | null) =>
@@ -47,10 +49,12 @@ function ServerTable({
   guilds,
   clients,
   onEdit,
+  onRecover,
 }: {
   guilds: PortalGuild[];
   clients: Customer[];
   onEdit: (client: Customer) => void;
+  onRecover?: (guild: PortalGuild) => void;
 }) {
   return (
     <div className="table-scroll">
@@ -112,6 +116,15 @@ function ServerTable({
                       ? `Vigência: ${date(guild.entitlement.paidUntil)}`
                       : "Recursos gratuitos"}
                   </small>
+                  {onRecover && !guild.entitlement.premium && (
+                    <button
+                      className="button small secondary premium-recovery-trigger"
+                      onClick={() => onRecover(guild)}
+                      aria-label={`Recuperar Premium de ${guild.name}`}
+                    >
+                      <Crown size={14} /> Recuperar Premium
+                    </button>
+                  )}
                 </td>
                 <td>
                   <strong>
@@ -283,12 +296,16 @@ export function AdminOverview({
 export function AdminServers({
   data,
   onEdit,
+  onChanged,
 }: {
   data: Overview;
   onEdit: (client: Customer) => void;
+  onChanged: () => Promise<void>;
 }) {
   const [query, setQuery] = useState(""),
     [plan, setPlan] = useState("all");
+  const [recovery, setRecovery] = useState<PortalGuild>();
+  const canRecover = can(data.user.adminAccess, "PREMIUM_RECOVER");
   const rows = data.guilds.filter(
     (guild) =>
       `${guild.name} ${guild.id} ${guild.owner?.name ?? ""} ${guild.owner?.discordId ?? ""} ${guild.clients.map((client) => client.name).join(" ")}`
@@ -344,7 +361,12 @@ export function AdminServers({
           </div>
         </div>
         {rows.length ? (
-          <ServerTable guilds={rows} clients={data.clients} onEdit={onEdit} />
+          <ServerTable
+            guilds={rows}
+            clients={data.clients}
+            onEdit={onEdit}
+            onRecover={canRecover ? setRecovery : undefined}
+          />
         ) : (
           <div className="empty-state">
             <Search size={27} />
@@ -353,6 +375,14 @@ export function AdminServers({
           </div>
         )}
       </section>
+      {recovery && canRecover && (
+        <PremiumRecovery
+          key={recovery.id}
+          guild={recovery}
+          onClose={() => setRecovery(undefined)}
+          onSaved={onChanged}
+        />
+      )}
     </div>
   );
 }

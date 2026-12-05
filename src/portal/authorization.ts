@@ -168,6 +168,13 @@ export function authorizeAdmin(request: Request, access: AdminAccess) {
     require("BILLING_VIEW");
     return;
   }
+  if (
+    ["GET", "POST"].includes(method) &&
+    /^\/guilds\/[^/]+\/premium-recovery$/u.test(path)
+  ) {
+    require("PREMIUM_RECOVER");
+    return;
+  }
   if (path === "/billing/plans" && method === "POST") {
     require("PLANS_CREATE");
     return;

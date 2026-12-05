@@ -693,7 +693,11 @@ export function Dashboard({
                 </>
               )}
               {page === "servers" && admin && (
-                <AdminServers data={data} onEdit={editClient} />
+                <AdminServers
+                  data={data}
+                  onEdit={editClient}
+                  onChanged={refresh}
+                />
               )}
               {page === "servers" && !admin && (
                 <>

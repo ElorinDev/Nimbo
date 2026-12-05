@@ -47,6 +47,10 @@ export const activityActions: Record<
   SUBSCRIPTION_CREATED: { label: "Assinatura criada", category: "billing" },
   SUBSCRIPTION_UPDATED: { label: "Assinatura atualizada", category: "billing" },
   INVOICE_UPDATED: { label: "Cobrança atualizada", category: "billing" },
+  PREMIUM_RECOVERED: {
+    label: "Recuperação de Premium conferida",
+    category: "billing",
+  },
   UPDATE_REQUESTED: { label: "Atualização solicitada", category: "updates" },
   ACCOUNT_UPDATED: { label: "Perfil atualizado", category: "account" },
   PORTAL_CREATED: { label: "Portal configurado", category: "system" },

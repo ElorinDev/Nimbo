@@ -120,3 +120,18 @@ export interface BillingOverview {
   }[];
   entitlements: (GuildEntitlement & { guildId: string })[];
 }
+
+export interface PremiumRecoveryOverview {
+  ready: boolean;
+  subscriptions: {
+    id: string;
+    planName: string;
+    payer: string;
+    createdAt: string;
+  }[];
+}
+
+export interface PremiumRecoveryResult {
+  entitlement: GuildEntitlement;
+  invoiceId: string;
+}

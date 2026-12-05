@@ -1,8 +1,8 @@
-import type { PrismaClient } from "../generated/prisma/client.js";
+import type { PrismaClient, Prisma } from "../generated/prisma/client.js";
 import { addMonths } from "./period.js";
 
 export async function guildEntitlement(
-  database: PrismaClient,
+  database: PrismaClient | Prisma.TransactionClient,
   guildId: string,
   now = new Date(),
 ) {
