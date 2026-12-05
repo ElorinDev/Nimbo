@@ -1,5 +1,13 @@
-import type { PrismaClient, User } from "../generated/prisma/client.js";
+import type { PrismaClient, Prisma, User } from "../generated/prisma/client.js";
 import { HttpError } from "../portal/auth.js";
+import { accessFor } from "../portal/authorization.js";
+import { can } from "../admin-permissions.js";
+import type {
+  PremiumRecoveryOverview,
+  PremiumRecoveryResult,
+} from "../portal/contracts.js";
+import { addMonths } from "./period.js";
+import { guildEntitlement } from "./entitlements.js";
 import { GatewayError, safeCheckoutUrl } from "./gateway.js";
 import type {
   PaymentGateway,
@@ -16,7 +24,7 @@ function asDate(value: string): Date {
 export class BillingService {
   guildAuthorizer?: (user: User, guildId: string) => Promise<void>;
   refreshAccess?: (user: User) => Promise<void>;
-  private syncing = new Map<string, Promise<void>>();
+  private syncing = new Map<string, Promise<string[]>>();
   constructor(
     readonly database: PrismaClient,
     readonly gateway: PaymentGateway,
@@ -279,7 +287,108 @@ export class BillingService {
         });
     });
   }
-  async sync(id: string): Promise<void> {
+  async authorizeRecovery(
+    actorId: string,
+    database: PrismaClient | Prisma.TransactionClient = this.database,
+  ) {
+    const actor = await database.user.findFirst({
+      where: { id: actorId, role: "ADMIN", active: true, removedAt: null },
+    });
+    if (!actor || !can(await accessFor(database, actor), "PREMIUM_RECOVER"))
+      throw new HttpError(403, "Seu cargo não permite recuperar o Premium.");
+  }
+  async recoveryOverview(
+    actorId: string,
+    guildId: string,
+  ): Promise<PremiumRecoveryOverview> {
+    await this.authorizeRecovery(actorId);
+    if (!(await this.database.guild.findUnique({ where: { id: guildId } })))
+      throw new HttpError(404, "Servidor não encontrado.");
+    const subscriptions = await this.database.subscription.findMany({
+      where: { guildId, price: { plan: { code: { not: "FREE" } } } },
+      include: { price: { include: { plan: true } }, user: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50,
+    });
+    return {
+      ready: this.gateway.ready,
+      subscriptions: subscriptions.map((row) => ({
+        id: row.id,
+        planName: row.price.plan.name,
+        payer: row.user.name,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
+  }
+  async recoverPremium(
+    actorId: string,
+    guildId: string,
+    subscriptionId: string,
+    reason: string,
+  ): Promise<PremiumRecoveryResult> {
+    await this.authorizeRecovery(actorId);
+    reason = reason.trim();
+    if (reason.length < 10 || reason.length > 500)
+      throw new HttpError(400, "Informe um motivo entre 10 e 500 caracteres.");
+    const local = await this.database.subscription.findFirst({
+      where: { id: subscriptionId, guildId },
+      include: { price: { include: { plan: true } } },
+    });
+    if (!local)
+      throw new HttpError(404, "Assinatura não encontrada neste servidor.");
+    if (local.price.plan.code === "FREE")
+      throw new HttpError(400, "Escolha uma assinatura Premium.");
+    if (!this.gateway.ready)
+      throw new HttpError(
+        503,
+        "Configure a integração de pagamentos antes de recuperar o Premium.",
+      );
+
+    // Reconsulta o provedor. Só faturas conferidas nesta operação podem justificar
+    // a recuperação; um registro local antigo não substitui essa confirmação.
+    const invoiceIds = await this.sync(local.id);
+    return this.database.$transaction(
+      async (tx) => {
+        await this.authorizeRecovery(actorId, tx);
+        const now = new Date();
+        const invoices = await tx.billingInvoice.findMany({
+          where: {
+            id: { in: invoiceIds },
+            subscriptionId: local.id,
+            paymentId: { not: null },
+            status: "approved",
+            dueAt: { lte: now },
+          },
+          orderBy: { dueAt: "desc" },
+        });
+        const paid = invoices.find(
+          (invoice) => addMonths(invoice.dueAt, local.price.everyMonths) > now,
+        );
+        if (!paid)
+          throw new HttpError(
+            409,
+            "Nenhum pagamento aprovado com período vigente foi confirmado para esta assinatura. O Premium não foi concedido.",
+          );
+        const entitlement = await guildEntitlement(tx, guildId, now);
+        if (!entitlement.premium)
+          throw new HttpError(
+            409,
+            "O período pago não está vigente. Confira a cobrança antes de continuar.",
+          );
+        await tx.auditEvent.create({
+          data: {
+            userId: actorId,
+            guildId,
+            action: "PREMIUM_RECOVERED",
+            detail: `Recuperação conferida no Mercado Pago. Assinatura ${local.id}; fatura ${paid.id}; plano ${local.price.plan.name}; período pago até ${addMonths(paid.dueAt, local.price.everyMonths).toISOString()}. Motivo: ${reason}`,
+          },
+        });
+        return { entitlement, invoiceId: paid.id };
+      },
+      { isolationLevel: "Serializable" },
+    );
+  }
+  async sync(id: string): Promise<string[]> {
     const existing = this.syncing.get(id);
     if (existing) return existing;
     const running = this.reconcile(id).finally(() => this.syncing.delete(id));
@@ -298,10 +407,19 @@ export class BillingService {
         where: { id },
         data: { lastSyncedAt: new Date() },
       });
-      return;
+      return [];
     }
+    if (
+      remote.external_reference !== local.id ||
+      (local.providerId && remote.id !== local.providerId)
+    )
+      throw new HttpError(
+        502,
+        "A assinatura retornada pertence a outro contrato.",
+      );
     await this.applySubscription(remote);
-    for (const invoice of await this.gateway.invoices(remote.id)) {
+    const invoices = await this.gateway.invoices(remote.id);
+    for (const invoice of invoices) {
       if (invoice.preapproval_id !== remote.id)
         throw new HttpError(502, "A fatura pertence a outra assinatura.");
       await this.applyInvoice(invoice);
@@ -310,6 +428,7 @@ export class BillingService {
       where: { id },
       data: { lastSyncedAt: new Date() },
     });
+    return invoices.map((invoice) => String(invoice.id));
   }
   async cancel(user: User, id: string) {
     const local = await this.database.subscription.findUnique({

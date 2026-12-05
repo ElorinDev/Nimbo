@@ -5,6 +5,11 @@ export const adminPermissions = [
     group: "Servidores",
   },
   { code: "CLIENTS_VIEW", name: "Consultar clientes", group: "Clientes" },
+  {
+    code: "PREMIUM_RECOVER",
+    name: "Recuperar Premium de pagamentos confirmados",
+    group: "Servidores",
+  },
   { code: "CLIENTS_CREATE", name: "Cadastrar clientes", group: "Clientes" },
   {
     code: "CLIENTS_EDIT",
@@ -95,6 +100,7 @@ export function can(
 export const permissionDependencies: Partial<
   Record<AdminPermission, AdminPermission>
 > = {
+  PREMIUM_RECOVER: "SERVERS_VIEW",
   CLIENTS_CREATE: "CLIENTS_VIEW",
   CLIENTS_EDIT: "CLIENTS_VIEW",
   CLIENTS_ACCESS: "CLIENTS_VIEW",

@@ -98,6 +98,42 @@ export function registerWebhook(
 
 export function registerBillingRoutes(app: Express, billing: BillingService) {
   const database = billing.database;
+  app.get("/api/guilds/:id/premium-recovery", async (request, response) => {
+    const user = account(response, true);
+    response.json(
+      await billing.recoveryOverview(user.id, String(request.params.id)),
+    );
+  });
+  app.post(
+    "/api/guilds/:id/premium-recovery",
+    rateLimit({
+      windowMs: 60000,
+      limit: 12,
+      legacyHeaders: false,
+      keyGenerator: (_request, response) => account(response, true).id,
+    }),
+    async (request, response) => {
+      const user = account(response, true);
+      const body = request.body ?? {};
+      if (
+        Object.keys(body).some(
+          (key) => !["subscriptionId", "reason"].includes(key),
+        )
+      )
+        throw new HttpError(
+          400,
+          "Informe somente a assinatura e o motivo da recuperação.",
+        );
+      response.json(
+        await billing.recoverPremium(
+          user.id,
+          String(request.params.id),
+          text(body.subscriptionId),
+          text(body.reason),
+        ),
+      );
+    },
+  );
   app.get("/api/billing", async (_request, response) => {
     const user = account(response);
     const admin = user.role === "ADMIN";
@@ -143,21 +179,23 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
       ready: billing.gateway.ready,
       missing: admin ? billing.gateway.missing : [],
       features: await database.feature.findMany({ orderBy: { code: "asc" } }),
-      plans: plans.map((plan): BillingPlan => ({
-        id: plan.id,
-        code: plan.code,
-        name: plan.name,
-        description: plan.description,
-        active: plan.active,
-        features: plan.features.map((row) => row.featureCode),
-        price: plan.prices[0]
-          ? {
-              id: plan.prices[0].id,
-              amountCents: plan.prices[0].amountCents,
-              everyMonths: plan.prices[0].everyMonths,
-            }
-          : null,
-      })),
+      plans: plans.map(
+        (plan): BillingPlan => ({
+          id: plan.id,
+          code: plan.code,
+          name: plan.name,
+          description: plan.description,
+          active: plan.active,
+          features: plan.features.map((row) => row.featureCode),
+          price: plan.prices[0]
+            ? {
+                id: plan.prices[0].id,
+                amountCents: plan.prices[0].amountCents,
+                everyMonths: plan.prices[0].everyMonths,
+              }
+            : null,
+        }),
+      ),
       subscriptions: subscriptions.map((row) => ({
         id: row.id,
         guildId: row.guildId,
