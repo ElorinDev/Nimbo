@@ -42,7 +42,7 @@ export class DiscloudApi {
       new Blob([retimeZip(bytes)], { type: "application/zip" }),
       fileName,
     );
-    // Commit atualiza os arquivos do contêiner. Não solicita reconstrução da imagem.
+    // Publica pela API documentada; não aciona separadamente o botão Rebuild.
     let response;
     try {
       response = await this.fetcher(

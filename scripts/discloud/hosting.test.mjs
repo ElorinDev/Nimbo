@@ -189,7 +189,7 @@ test("ZIP rejeita caminhos perigosos e nomes duplicados", () => {
   );
   assert.throws(() => retimeZip(Buffer.from("invalid")));
 });
-test("API confirma cópia e depois reinicia, sem reconstrução da imagem", async () => {
+test("API confirma commit e depois solicita restart nas rotas documentadas", async () => {
   const calls = [],
     api = new DiscloudApi("test-app", "test-token", async (url, options) => {
       calls.push({ url, method: options.method, body: options.body });

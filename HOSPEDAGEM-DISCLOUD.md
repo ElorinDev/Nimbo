@@ -27,7 +27,7 @@ Configure juntos `DISCLOUD_APP_ID` e `DISCLOUD_API_TOKEN`, com acesso à própri
 2. Prepara código e eventuais dependências Linux em pasta separada. Uma mudança só no número da versão não reinstala dependências. Se a versão exigir um Node mais recente, a preparação é recusada antes de parar o bot.
 3. Conclui requisições, para o bot e fecha as conexões. Cria um backup consistente do SQLite e registra uma assinatura das contas, servidores, assinaturas e histórico. Nenhum registro privado entra no recibo de publicação: somente nomes de colunas, contagens e hashes.
 4. Guarda os pacotes anterior e novo no volume. Renova os timestamps do ZIP, inclusive em rollback, para que arquivos antigos possam substituir os atuais quando necessário.
-5. Usa `PUT /v2/app/{id}/commit` para copiar os arquivos e `PUT /v2/app/{id}/restart` para ativar o supervisor. Este fluxo não pede reconstrução da imagem nem usa o formulário de Commit do painel da Discloud.
+5. Usa `PUT /v2/app/{id}/commit` para copiar os arquivos e `PUT /v2/app/{id}/restart` para ativar o supervisor. Este fluxo usa as rotas documentadas da API e não aciona separadamente o botão Rebuild ou o formulário de Commit do painel da Discloud. O processamento interno do pacote é responsabilidade da hospedagem.
 6. O novo supervisor exige a mesma identidade persistente e o banco anterior. Aplica as migrações, verifica os registros preservados e a saúde do portal e só então libera o acesso e reconecta o bot.
 7. Antes da liberação de gravações, uma falha retoma código, dependências e banco anteriores. Depois da liberação, o banco não é restaurado automaticamente.
 
