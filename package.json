@@ -1,6 +1,6 @@
 {
   "name": "nimbo",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "private": true,
   "description": "Portal de clientes e administração integrado ao bot Nimbo",
   "type": "module",
@@ -14,7 +14,9 @@
     "start": "node scripts/nimbo-service.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
     "test": "tsx --test tests/*.test.ts",
-    "check": "prisma validate && npm run typecheck && npm test",
+    "check": "prisma validate && npm run typecheck && npm test && npm run test:hosting",
+    "test:hosting": "node --test scripts/discloud/*.test.mjs",
+    "package:discloud": "node scripts/discloud/package.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
