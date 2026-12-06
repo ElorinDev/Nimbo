@@ -317,9 +317,14 @@ export class CloudController {
         "A versão não corresponde à atualização pendente. Banco preservado; confira a publicação na Discloud.",
       );
     if (state.rollbackRequested && state.databaseRestored) {
-      await this.migrate();
+      // O snapshot já contém o esquema da versão anterior. Não reaplicar SQL
+      // durante o retorno: a publicação recusada pode ter deixado arquivos extras.
+      if (state.fingerprint)
+        assertPreserved(join(this.home, "data/nimbo.db"), state.fingerprint);
       await this.lifecycle.start(true, state.id);
       await this.lifecycle.verify();
+      if (state.fingerprint)
+        assertPreserved(join(this.home, "data/nimbo.db"), state.fingerprint);
       await this.lifecycle.activate();
       phase(
         this.home,

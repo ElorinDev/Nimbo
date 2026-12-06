@@ -7,6 +7,7 @@ import {
   writeFileSync,
   existsSync,
   copyFileSync,
+  readdirSync,
 } from "node:fs";
 import { resolve, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -30,6 +31,7 @@ import {
 } from "./dependency-state.mjs";
 import { CloudController } from "./controller.mjs";
 import { backupDatabase } from "./database.mjs";
+import { writeMigrationInventory, reconcileMigrations } from "./migrations.mjs";
 import {
   jobDirectory,
   lockPath,
@@ -475,4 +477,48 @@ test("migração que altera registros provoca rollback antes da liberação", as
   assert.equal(state.committed, false);
   assertPreserved(join(f.home, "data/nimbo.db"), state.fingerprint);
   assert.equal(f.events.includes("activate"), false);
+});
+
+test("retorno usa o esquema do snapshot sem reaplicar SQL da versão recusada", async () => {
+  const f = controllerFixture();
+  await f.controller.deploy(f.state);
+  f.controller.migrate = async () => {
+    throw new Error("Migração recusada");
+  };
+  await f.controller.resume("v2.0.0");
+  f.events.length = 0;
+  await f.controller.resume("v1.0.0");
+  assert.equal(readJob(f.home, f.state.id).phase, "ROLLED_BACK");
+  assert.deepEqual(f.events, ["start", "verify", "activate"]);
+  assert.equal(existsSync(lockPath(f.home)), false);
+});
+
+test("migrações extras ficam preservadas fora do diretório executável após rollback", () => {
+  const root = directory(),
+    approved = join(root, "prisma/migrations/20261201_initial");
+  mkdirSync(approved, { recursive: true });
+  writeFileSync(join(approved, "migration.sql"), "SELECT 1;");
+  writeMigrationInventory(root);
+  const stale = join(root, "prisma/migrations/20261202_rejected");
+  mkdirSync(stale);
+  writeFileSync(join(stale, "migration.sql"), "DELETE FROM users;");
+  reconcileMigrations(root);
+  assert.ok(existsSync(approved));
+  assert.equal(existsSync(stale), false);
+  const quarantine = readdirSync(join(root, ".nimbo-stale-migrations"))[0];
+  assert.equal(
+    readFileSync(
+      join(
+        root,
+        ".nimbo-stale-migrations",
+        quarantine,
+        "20261202_rejected/migration.sql",
+      ),
+      "utf8",
+    ),
+    "DELETE FROM users;",
+  );
+  assert.doesNotThrow(() => reconcileMigrations(root));
+  writeFileSync(join(approved, "migration.sql"), "SELECT 2;");
+  assert.throws(() => reconcileMigrations(root), /SQL diferente/);
 });

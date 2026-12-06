@@ -11,6 +11,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { zip } from "./zip.mjs";
+import { writeMigrationInventory } from "./migrations.mjs";
 
 const files = [
   "package.json",
@@ -22,6 +23,7 @@ const files = [
   "discloud.config",
   ".env.example",
   "hosting/discloud/service.mjs",
+  "hosting/discloud/migrations.json",
 ];
 const roots = ["dist", "web/dist", "assets", "prisma", "scripts"];
 export function bundle(root, receipt) {
@@ -104,6 +106,7 @@ export function overlay(source, target) {
   );
   if (!existsSync(join(target, ".env.example")))
     cpSync(join(source, ".env.example"), join(target, ".env.example"));
+  writeMigrationInventory(target);
   const file = join(target, "package.json"),
     pkg = JSON.parse(readFileSync(file, "utf8"));
   Object.assign(pkg.scripts, {

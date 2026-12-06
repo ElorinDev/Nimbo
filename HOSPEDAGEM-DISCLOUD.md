@@ -29,7 +29,8 @@ Configure juntos `DISCLOUD_APP_ID` e `DISCLOUD_API_TOKEN`, com acesso à própri
 4. Guarda os pacotes anterior e novo no volume. Renova os timestamps do ZIP, inclusive em rollback, para que arquivos antigos possam substituir os atuais quando necessário.
 5. Usa `PUT /v2/app/{id}/commit` para copiar os arquivos e `PUT /v2/app/{id}/restart` para ativar o supervisor. Este fluxo usa as rotas documentadas da API e não aciona separadamente o botão Rebuild ou o formulário de Commit do painel da Discloud. O processamento interno do pacote é responsabilidade da hospedagem.
 6. O novo supervisor exige a mesma identidade persistente e o banco anterior. Aplica as migrações, verifica os registros preservados e a saúde do portal e só então libera o acesso e reconecta o bot.
-7. Antes da liberação de gravações, uma falha retoma código, dependências e banco anteriores. Depois da liberação, o banco não é restaurado automaticamente.
+7. O pacote inclui o inventário e os hashes das migrações. Arquivos de migrações que sobrarem de uma versão recusada são movidos para uma pasta de preservação, fora do caminho executado pelo Prisma. O retorno usa o esquema já presente no snapshot.
+8. Antes da liberação de gravações, uma falha retoma código, dependências e banco anteriores. Depois da liberação, o banco não é restaurado automaticamente.
 
 O adaptador da nova Release também é atualizado. O pacote gera um pequeno ponto de entrada compatível com imagens antigas que iniciavam `hosting/discloud/service.mjs`.
 

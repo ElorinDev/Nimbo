@@ -14,6 +14,7 @@ import {
 import { DiscloudApi } from "./api.mjs";
 import { CloudController } from "./controller.mjs";
 import { assertReceipt, assertVolume, installation } from "./persistence.mjs";
+import { reconcileMigrations } from "./migrations.mjs";
 
 export function command(args, root, env = process.env) {
   return new Promise((done, reject) => {
@@ -126,6 +127,7 @@ export async function main({
     );
   const version = `v${JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version}`;
   assertReceipt(root, home, version);
+  reconcileMigrations(root);
   if (existsSync(inside(home, "data", "nimbo.db"))) installation(home, true);
   const hasId = Boolean(process.env.DISCLOUD_APP_ID?.trim()),
     hasToken = Boolean(process.env.DISCLOUD_API_TOKEN?.trim());
