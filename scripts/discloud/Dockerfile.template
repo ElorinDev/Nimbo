@@ -1,0 +1,11 @@
+FROM node:24.17.0-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl python3 make g++ && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /app /home/discloud && chown 1000:1000 /app /home/discloud
+WORKDIR /app
+COPY --chown=1000:1000 . .
+ENV HOME=/home/node
+USER 1000:1000
+RUN cp hosting/discloud/dependencies.lock.json package-lock.json && DATABASE_URL=file:/tmp/nimbo-build.sqlite npm ci --include=dev --no-audit --no-fund && node --check dist/index.js && node --check hosting/discloud/service.mjs
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 NIMBO_DATA_DIR=/home/discloud/nimbo
+EXPOSE 8080
+CMD ["node", "scripts/discloud/entry.mjs"]
