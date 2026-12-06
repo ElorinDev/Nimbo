@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
 } from "node:fs";
 import { join } from "node:path";
 import { inside, readJson, writeJson } from "../update-state.mjs";
@@ -13,6 +15,17 @@ import { inside, readJson, writeJson } from "../update-state.mjs";
 const valid = (name) => /^[a-zA-Z0-9_-]+$/.test(name);
 const digest = (file) =>
   createHash("sha256").update(readFileSync(file)).digest("hex");
+function tree(directory) {
+  return readdirSync(directory)
+    .sort()
+    .map((name) => {
+      const file = join(directory, name),
+        stat = lstatSync(file);
+      if (stat.isSymbolicLink())
+        throw new Error("Link inesperado nas migrações.");
+      return [name, stat.isDirectory() ? tree(file) : digest(file)];
+    });
+}
 export function migrationInventory(root) {
   const directory = inside(root, "prisma/migrations");
   const result = {};
@@ -37,7 +50,7 @@ export function writeMigrationInventory(root) {
     migrationInventory(root),
   );
 }
-export function reconcileMigrations(root) {
+export function reconcileMigrations(root, move = renameSync) {
   const expected = readJson(inside(root, "hosting/discloud/migrations.json"));
   if (!expected) return; // Instalações anteriores recebem o inventário no primeiro pacote.
   if (!Object.keys(expected).length)
@@ -59,12 +72,30 @@ export function reconcileMigrations(root) {
     if (name === "migration_lock.toml" || Object.hasOwn(expected, name))
       continue;
     if (!valid(name)) throw new Error("Arquivo inesperado nas migrações.");
-    const source = inside(root, directory, name);
+    const source = inside(directory, name);
     if (lstatSync(source).isSymbolicLink())
       throw new Error("Link inesperado nas migrações.");
     quarantine ??= inside(root, ".nimbo-stale-migrations", randomUUID());
     mkdirSync(quarantine, { recursive: true, mode: 0o700 });
     // Preserva o código extra sem permitir que Prisma o execute após um rollback.
-    renameSync(source, inside(root, quarantine, name));
+    const target = inside(root, quarantine, name);
+    try {
+      move(source, target);
+    } catch (error) {
+      if (error.code !== "EXDEV") throw error;
+      // OverlayFS pode recusar rename de diretórios herdados da imagem.
+      // Confere a cópia inteira antes de retirar somente essa pasta de código.
+      const expected = JSON.stringify(tree(source));
+      cpSync(source, target, {
+        recursive: true,
+        errorOnExist: true,
+        force: false,
+      });
+      if (JSON.stringify(tree(target)) !== expected)
+        throw new Error(
+          "Cópia de preservação diferente. SQL original preservado.",
+        );
+      rmSync(inside(directory, name), { recursive: true });
+    }
   }
 }

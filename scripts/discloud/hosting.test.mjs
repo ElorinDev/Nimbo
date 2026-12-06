@@ -522,3 +522,36 @@ test("migrações extras ficam preservadas fora do diretório executável após 
   writeFileSync(join(approved, "migration.sql"), "SELECT 2;");
   assert.throws(() => reconcileMigrations(root), /SQL diferente/);
 });
+
+test("OverlayFS preserva e confere a pasta antes de retirar SQL excedente", () => {
+  const root = directory(),
+    migrations = join(root, "prisma/migrations");
+  mkdirSync(join(migrations, "20261201_initial"), { recursive: true });
+  writeFileSync(
+    join(migrations, "20261201_initial/migration.sql"),
+    "SELECT 1;",
+  );
+  writeMigrationInventory(root);
+  mkdirSync(join(migrations, "20261202_rejected"));
+  writeFileSync(
+    join(migrations, "20261202_rejected/migration.sql"),
+    "DELETE FROM users;",
+  );
+  reconcileMigrations(root, () => {
+    throw Object.assign(new Error("OverlayFS"), { code: "EXDEV" });
+  });
+  assert.equal(existsSync(join(migrations, "20261202_rejected")), false);
+  const saved = readdirSync(join(root, ".nimbo-stale-migrations"))[0];
+  assert.equal(
+    readFileSync(
+      join(
+        root,
+        ".nimbo-stale-migrations",
+        saved,
+        "20261202_rejected/migration.sql",
+      ),
+      "utf8",
+    ),
+    "DELETE FROM users;",
+  );
+});
