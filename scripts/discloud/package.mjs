@@ -24,6 +24,7 @@ const files = [
   ".env.example",
   "hosting/discloud/service.mjs",
   "hosting/discloud/migrations.json",
+
 ];
 const roots = ["dist", "web/dist", "assets", "prisma", "scripts"];
 export function bundle(root, receipt) {
@@ -66,6 +67,8 @@ export function bundle(root, receipt) {
     "hosting/discloud/dependencies.lock.json",
     readFileSync(join(root, "package-lock.json")),
   ]);
+  const mysqlInventory = join(root, "hosting/discloud/mysql-migrations.json");
+  if (existsSync(mysqlInventory)) entries.push(["hosting/discloud/mysql-migrations.json", readFileSync(mysqlInventory)]);
   if (receipt)
     entries.push([
       "hosting/discloud/deployment.json",
@@ -100,9 +103,11 @@ export function overlay(source, target) {
   const id = process.env.DISCLOUD_APP_ID || "SEU_SUBDOMINIO";
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id))
     throw new Error("ID Discloud inválido para empacotamento.");
+  const currentConfig = existsSync(join(source, "discloud.config")) ? readFileSync(join(source, "discloud.config"), "utf8") : "";
+  const network = currentConfig.split(/\r?\n/).filter(line => /^(?:VLAN=(?:true|false)|HOSTNAME=[a-zA-Z0-9_-]{1,25})$/i.test(line.trim())).map(line => line.trim());
   writeFileSync(
     join(target, "discloud.config"),
-    `NAME=Nimbo\nTYPE=site\nMAIN=Dockerfile\nRAM=1024\nID=${id}\nAUTORESTART=true\n`,
+    `NAME=Nimbo\nTYPE=site\nMAIN=Dockerfile\nRAM=1024\nID=${id}\nAUTORESTART=true\n${network.length ? network.join("\n") + "\n" : ""}`,
   );
   if (!existsSync(join(target, ".env.example")))
     cpSync(join(source, ".env.example"), join(target, ".env.example"));

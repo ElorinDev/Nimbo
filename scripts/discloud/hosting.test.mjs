@@ -13,6 +13,7 @@ import { resolve, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import Database from "better-sqlite3";
+import { overlay } from "./package.mjs";
 import { zip, retimeZip, crc32 } from "./zip.mjs";
 import { DiscloudApi, DeployRejected, DeployUncertain } from "./api.mjs";
 import {
@@ -196,7 +197,7 @@ test("API confirma commit e depois solicita restart nas rotas documentadas", asy
     api = new DiscloudApi("test-app", "test-token", async (url, options) => {
       calls.push({ url, method: options.method, body: options.body });
       return Response.json({ status: "ok" });
-    });
+    }, { transport: "http" });
   await api.deploy(zip([["package.json", Buffer.from("{}")]]));
   assert.deepEqual(
     calls.map((c) => c.url.split("/").at(-1)),
@@ -210,7 +211,7 @@ test("recusa explícita do commit não solicita reinício", async () => {
   const api = new DiscloudApi("test-app", "test-token", async () => {
     calls++;
     return Response.json({ status: "error" }, { status: 401 });
-  });
+  }, { transport: "http" });
   await assert.rejects(
     api.deploy(zip([["a", Buffer.from("x")]])),
     DeployRejected,
@@ -225,7 +226,7 @@ test("erro após o commit é incerto e não autoriza restaurar dados", async () 
       { status: calls === 1 ? "ok" : "error" },
       { status: calls === 1 ? 200 : 403 },
     );
-  });
+  }, { transport: "http" });
   await assert.rejects(
     api.deploy(zip([["a", Buffer.from("x")]])),
     DeployUncertain,
@@ -554,4 +555,21 @@ test("OverlayFS preserva e confere a pasta antes de retirar SQL excedente", () =
     ),
     "DELETE FROM users;",
   );
+});
+
+
+test("adaptador preserva VLAN e hostname nas atualizacoes MySQL", () => {
+  const source = directory(), target = directory();
+  mkdirSync(join(target,"scripts/discloud"),{recursive:true});
+  writeFileSync(join(target,"scripts/discloud/service.mjs"),"// fixture");
+  writeFileSync(join(target,"scripts/discloud/Dockerfile.template"),"FROM node:24");
+  mkdirSync(join(target,"prisma/migrations/20261201_initial"),{recursive:true});
+  writeFileSync(join(target,"prisma/migrations/20261201_initial/migration.sql"),"SELECT 1;");
+  writeFileSync(join(target,"package.json"),JSON.stringify({scripts:{}}));
+  writeFileSync(join(source,".env.example"),"# fixture");
+  writeFileSync(join(source,"discloud.config"),"VLAN=true\nHOSTNAME=nimbo_mysql_qa\n");
+  overlay(source,target);
+  const config = readFileSync(join(target,"discloud.config"),"utf8");
+  assert.match(config,/^VLAN=true$/m);
+  assert.match(config,/^HOSTNAME=nimbo_mysql_qa$/m);
 });

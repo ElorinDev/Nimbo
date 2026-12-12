@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { activeDatabaseUrl } from "../database-configuration.mjs";
 import { fork, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -14,6 +15,11 @@ import {
 import { DiscloudApi } from "./api.mjs";
 import { CloudController } from "./controller.mjs";
 import { assertReceipt, assertVolume, installation } from "./persistence.mjs";
+import {
+  assertMysqlCutover,
+  confirmMysqlInstallation,
+} from "./mysql-cutover.mjs";
+import { mysqlDatabase } from "./mysql-database.mjs";
 import { reconcileMigrations } from "./migrations.mjs";
 
 export function command(args, root, env = process.env) {
@@ -95,13 +101,19 @@ export async function main({
   const home = realpathSync(homePath);
   assertVolume(home);
   mkdirSync(inside(home, "data"), { recursive: true, mode: 0o700 });
-  const url = `file:${inside(home, "data", "nimbo.db").replaceAll("\\", "/")}`;
+  const databaseSource = process.env.DATABASE_URL ? "environment" : "portal";
+  const selectedUrl = activeDatabaseUrl(home);
+  const mysql = selectedUrl?.startsWith("mysql:");
+  const url = mysql
+    ? selectedUrl
+    : `file:${inside(home, "data", "nimbo.db").replaceAll("\\", "/")}`;
   if (process.env.DATABASE_URL && process.env.DATABASE_URL !== url)
     throw new Error(
       "No pacote Discloud, o SQLite deve ficar em NIMBO_DATA_DIR/data/nimbo.db. Remova DATABASE_URL das variáveis do painel.",
     );
   Object.assign(process.env, {
     DATABASE_URL: url,
+    NIMBO_DATABASE_SOURCE: selectedUrl ? databaseSource : "sqlite",
     NIMBO_HOME: home,
     HOST: process.env.HOST || "0.0.0.0",
     PORT: process.env.PORT || "8080",
@@ -126,9 +138,18 @@ export async function main({
       "PUBLIC_ORIGIN deve conter apenas a origem HTTPS do portal.",
     );
   const version = `v${JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version}`;
+  if (mysql) await assertMysqlCutover(root, home, url);
   assertReceipt(root, home, version);
-  reconcileMigrations(root);
-  if (existsSync(inside(home, "data", "nimbo.db"))) installation(home, true);
+  reconcileMigrations(
+    root,
+    undefined,
+    mysql ? "prisma/mysql/migrations" : "prisma/migrations",
+    mysql
+      ? "hosting/discloud/mysql-migrations.json"
+      : "hosting/discloud/migrations.json",
+  );
+  if (mysql || existsSync(inside(home, "data", "nimbo.db")))
+    installation(home, true);
   const hasId = Boolean(process.env.DISCLOUD_APP_ID?.trim()),
     hasToken = Boolean(process.env.DISCLOUD_API_TOKEN?.trim());
   if (hasId !== hasToken)
@@ -347,12 +368,22 @@ export async function main({
       ],
       root,
     );
+  const mysqlPersistence = mysql ? mysqlDatabase(url) : null;
   controller = new CloudController({
     root,
     home,
     api,
     lifecycle: { start, stop, verify, activate },
     migrate,
+    ...(mysqlPersistence
+      ? {
+          backup: mysqlPersistence.backup,
+          restore: mysqlPersistence.restore,
+          fingerprintDatabase: mysqlPersistence.fingerprint,
+          verifyDatabase: mysqlPersistence.assertPreserved,
+          snapshotName: "database.mysql.json",
+        }
+      : {}),
     ...controllerOptions,
   });
   onController?.(controller);
@@ -381,6 +412,7 @@ export async function main({
     if (!(await controller.resume(version))) {
       await migrate();
       await bootstrap(root, home);
+      if (mysql) confirmMysqlInstallation(home, url);
       installation(home, true);
       await start(check);
       await verify();
