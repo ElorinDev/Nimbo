@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Activity,
   ArrowDownToLine,
   CreditCard,
+  Database,
   Check,
   ChevronRight,
   CircleHelp,
@@ -24,6 +25,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
+import { DatabaseSettings } from "./DatabaseSettings";
 import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
 import { ActivityPage, RecentActivity } from "./Activity";
 import { AdminAccess } from "./AdminAccess";
@@ -49,10 +51,12 @@ type Page =
   | "billing"
   | "team"
   | "support"
-  | "updates";
+  | "updates"
+  | "database";
 const pageNames: Record<Page, string> = {
   support: "Suporte",
   updates: "Atualizações",
+  database: "Banco de dados",
   team: "Equipe administrativa",
   billing: "Planos e cobrança",
   overview: "Visão geral",
@@ -65,6 +69,7 @@ const pageNames: Record<Page, string> = {
 const descriptions: Record<Page, string> = {
   support: "Acompanhe suas solicitações e converse com a equipe do Nimbo.",
   updates: "Gerencie as versões do bot e do portal com segurança.",
+  database: "Cadastre e valide a conexão do banco de dados.",
   team: "Gerencie membros, solicitações e convites administrativos.",
   billing: "Planos por servidor, com acesso Free e assinatura Premium.",
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
@@ -214,24 +219,29 @@ export function Dashboard({
     can(access, "SERVERS_VIEW") &&
     can(access, "CLIENTS_VIEW") &&
     can(access, "ACTIVITY_VIEW");
-  const allowed = (target: Page) =>
-    !admin ||
-    target === "overview" ||
-    target === "account" ||
-    (target === "servers" && can(access, "SERVERS_VIEW")) ||
-    (target === "clients" && can(access, "CLIENTS_VIEW")) ||
-    (target === "billing" && can(access, "BILLING_VIEW")) ||
-    (target === "activity" && can(access, "ACTIVITY_VIEW")) ||
-    (target === "team" && can(access, "TEAM_VIEW")) ||
-    (target === "support" && can(access, "SUPPORT_VIEW")) ||
-    (target === "updates" && can(access, "UPDATES_VIEW"));
+  const allowed = (target: Page) => {
+    if (target === "database") return admin && Boolean(access?.fullAccess);
+    return (
+      !admin ||
+      target === "overview" ||
+      target === "account" ||
+      (target === "servers" && can(access, "SERVERS_VIEW")) ||
+      (target === "clients" && can(access, "CLIENTS_VIEW")) ||
+      (target === "billing" && can(access, "BILLING_VIEW")) ||
+      (target === "activity" && can(access, "ACTIVITY_VIEW")) ||
+      (target === "team" && can(access, "TEAM_VIEW")) ||
+      (target === "support" && can(access, "SUPPORT_VIEW")) ||
+      (target === "updates" && can(access, "UPDATES_VIEW"))
+    );
+  };
   const updates = useUpdates(admin && can(access, "UPDATES_VIEW"));
   const team = useTeamSummary(admin && can(access, "TEAM_VIEW"));
   useEffect(() => {
     if (admin && !allowed(page)) window.location.hash = "overview";
   }, [admin, page, access]);
   useEffect(() => {
-    if (!admin && page === "updates") window.location.hash = "overview";
+    if (!admin && (page === "updates" || page === "database"))
+      window.location.hash = "overview";
   }, [admin, page]);
   const pageTitle =
     admin && page === "servers"
@@ -356,29 +366,44 @@ export function Dashboard({
               )
                 .filter((item) => allowed(item.page))
                 .map((item) => (
-                  <a
-                    key={item.page}
-                    href={`#${item.page}`}
-                    className={page === item.page ? "active" : ""}
-                    aria-current={page === item.page ? "page" : undefined}
-                  >
-                    <item.icon size={19} />
-                    {item.label}
-                    {item.page === "team" && Boolean(team?.pending) && (
-                      <span
-                        className="nav-count team-nav-count"
-                        aria-label={`${team!.pending} solicitações pendentes`}
+                  <Fragment key={item.page}>
+                    <a
+                      href={`#${item.page}`}
+                      className={page === item.page ? "active" : ""}
+                      aria-current={page === item.page ? "page" : undefined}
+                    >
+                      <item.icon size={19} />
+                      {item.label}
+                      {item.page === "team" && Boolean(team?.pending) && (
+                        <span
+                          className="nav-count team-nav-count"
+                          aria-label={`${team!.pending} solicitações pendentes`}
+                        >
+                          {team!.pending}
+                        </span>
+                      )}
+                      {item.page === "updates" && updates.status?.available && (
+                        <span
+                          className="update-dot"
+                          aria-label="Nova versão disponível"
+                        />
+                      )}
+                    </a>
+                    {item.page === "updates" && access?.fullAccess && (
+                      <nav
+                        className="sidebar-submenu"
+                        aria-label="Configurações de atualizações"
                       >
-                        {team!.pending}
-                      </span>
+                        <a
+                          href="#database"
+                          className={page === "database" ? "active" : ""}
+                          aria-current={page === "database" ? "page" : undefined}
+                        >
+                          <Database size={16} /> Banco de dados
+                        </a>
+                      </nav>
                     )}
-                    {item.page === "updates" && updates.status?.available && (
-                      <span
-                        className="update-dot"
-                        aria-label="Nova versão disponível"
-                      />
-                    )}
-                  </a>
+                  </Fragment>
                 ))}
             </>
           ) : (
@@ -484,15 +509,15 @@ export function Dashboard({
             <Updates
               state={updates}
               canApply={can(access, "UPDATES_APPLY")}
-              canConfigureDatabase={Boolean(access?.fullAccess)}
             />
           )}
+          {admin && allowed(page) && page === "database" && <DatabaseSettings />}
           {error && page !== "updates" && (
             <div className="form-error" role="alert">
               {error}
             </div>
           )}
-          {!data && !error && page !== "updates" && (
+          {!data && !error && page !== "updates" && page !== "database" && (
             <div className="content-loading">
               <span className="spinner" />
               Carregando seu workspace…

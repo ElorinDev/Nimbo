@@ -7,7 +7,6 @@ import {
   GitBranch,
   ShieldCheck,
 } from "lucide-react";
-import { DatabaseSettings } from "./DatabaseSettings";
 import { api, errorMessage } from "./api";
 import type { UpdateStatus } from "../../src/portal/updates";
 import type { UpdateJob } from "../../scripts/update-state.mjs";
@@ -156,11 +155,9 @@ function Job({ job, details = false }: { job: UpdateJob; details?: boolean }) {
 export function Updates({
   state,
   canApply = true,
-  canConfigureDatabase = false,
 }: {
   state: ReturnType<typeof useUpdates>;
   canApply?: boolean;
-  canConfigureDatabase?: boolean;
 }) {
   const { status, reconnecting, refresh } = state;
   const [confirm, setConfirm] = useState(false),
@@ -189,7 +186,6 @@ export function Updates({
   }
   return (
     <div className="updates-page">
-      {canConfigureDatabase && <DatabaseSettings />}
       <section className="panel update-intro">
         <span className="update-symbol">
           <ShieldCheck size={26} />
