@@ -1123,6 +1123,16 @@ legend {
   color: #55d0ee;
   box-shadow: inset 3px 0 #39c9e9;
 }
+.sidebar nav.sidebar-submenu {
+  margin-left: 23px;
+  padding-left: 12px;
+  border-left: 1px solid #29374e;
+}
+.sidebar .sidebar-submenu a {
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 0.8125rem;
+}
 .nav-count {
   margin-left: auto;
   background: #ffffff0d;
