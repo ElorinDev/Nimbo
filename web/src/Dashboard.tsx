@@ -5,6 +5,7 @@ import {
   CreditCard,
   Database,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleHelp,
   Cloud,
@@ -179,6 +180,9 @@ export function Dashboard({
   const [query, setQuery] = useState("");
   const [selectedGuild, setSelectedGuild] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [updatesMenuOpen, setUpdatesMenuOpen] = useState(
+    () => currentPage() === "database",
+  );
   const [showClient, setShowClient] = useState(false);
   const [editingClient, setEditingClient] =
     useState<Overview["clients"][number]>();
@@ -207,6 +211,9 @@ export function Dashboard({
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
+  useEffect(() => {
+    if (page === "database") setUpdatesMenuOpen(true);
+  }, [page]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(""), 4500);
@@ -367,33 +374,65 @@ export function Dashboard({
                 .filter((item) => allowed(item.page))
                 .map((item) => (
                   <Fragment key={item.page}>
-                    <a
-                      href={`#${item.page}`}
-                      className={page === item.page ? "active" : ""}
-                      aria-current={page === item.page ? "page" : undefined}
-                    >
-                      <item.icon size={19} />
-                      {item.label}
-                      {item.page === "team" && Boolean(team?.pending) && (
-                        <span
-                          className="nav-count team-nav-count"
-                          aria-label={`${team!.pending} solicitações pendentes`}
-                        >
-                          {team!.pending}
-                        </span>
-                      )}
-                      {item.page === "updates" && updates.status?.available && (
-                        <span
-                          className="update-dot"
-                          aria-label="Nova versão disponível"
+                    {item.page === "updates" && access?.fullAccess ? (
+                      <button
+                        type="button"
+                        className={`nav-group-trigger ${page === "updates" || page === "database" ? "current" : ""}`}
+                        aria-expanded={updatesMenuOpen}
+                        aria-controls="updates-submenu"
+                        onClick={() => setUpdatesMenuOpen((open) => !open)}
+                      >
+                        <item.icon size={19} />
+                        <span className="nav-group-label">{item.label}</span>
+                        {updates.status?.available && (
+                          <span
+                            className="update-dot"
+                            aria-label="Nova versão disponível"
+                          />
+                        )}
+                        <ChevronDown
+                          size={16}
+                          className={`submenu-chevron ${updatesMenuOpen ? "expanded" : ""}`}
+                          aria-hidden="true"
                         />
-                      )}
-                    </a>
-                    {item.page === "updates" && access?.fullAccess && (
+                      </button>
+                    ) : (
+                      <a
+                        href={`#${item.page}`}
+                        className={page === item.page ? "active" : ""}
+                        aria-current={page === item.page ? "page" : undefined}
+                      >
+                        <item.icon size={19} />
+                        {item.label}
+                        {item.page === "team" && Boolean(team?.pending) && (
+                          <span
+                            className="nav-count team-nav-count"
+                            aria-label={`${team!.pending} solicitações pendentes`}
+                          >
+                            {team!.pending}
+                          </span>
+                        )}
+                        {item.page === "updates" && updates.status?.available && (
+                          <span
+                            className="update-dot"
+                            aria-label="Nova versão disponível"
+                          />
+                        )}
+                      </a>
+                    )}
+                    {item.page === "updates" && access?.fullAccess && updatesMenuOpen && (
                       <nav
+                        id="updates-submenu"
                         className="sidebar-submenu"
                         aria-label="Configurações de atualizações"
                       >
+                        <a
+                          href="#updates"
+                          className={page === "updates" ? "active" : ""}
+                          aria-current={page === "updates" ? "page" : undefined}
+                        >
+                          <ArrowDownToLine size={16} /> Versões
+                        </a>
                         <a
                           href="#database"
                           className={page === "database" ? "active" : ""}
