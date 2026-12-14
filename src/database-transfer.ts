@@ -100,7 +100,7 @@ function assertInitialCatalog(image: DatabaseImage) {
           )
           .map((field) => [
             field.dbName ?? field.name,
-            field.type === "Boolean"
+            field.type === "Boolean" && row[field.name] !== null
               ? Number(row[field.name])
               : row[field.name],
           ]),

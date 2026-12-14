@@ -146,6 +146,7 @@ model Plan {
 model PlanFeature {
   planId      String  @map("plan_id")
   featureCode String  @map("feature_code")
+  maxQuantity Int?    @map("max_quantity")
   plan        Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
   feature     Feature @relation(fields: [featureCode], references: [code], onDelete: Restrict)
 
@@ -159,10 +160,13 @@ model PlanPrice {
   planId        String         @map("plan_id")
   amountCents   Int            @map("amount_cents")
   everyMonths   Int            @map("every_months")
+  // true para a oferta vigente, NULL para as versões históricas.
+  current       Boolean?       @map("is_current")
   createdAt     DateTime       @default(now()) @map("created_at")
   plan          Plan           @relation(fields: [planId], references: [id], onDelete: Restrict)
   subscriptions Subscription[]
 
+  @@unique([planId, everyMonths, current])
   @@index([planId, createdAt])
   @@map("plan_prices")
 }

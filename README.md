@@ -133,9 +133,17 @@ Abra o link impresso no navegador e defina a nova senha. O comando não altera a
 
 ## Planos e cobrança por servidor
 
-Em **Planos e cobrança**, a administração cria planos premium, edita nome, descrição, recursos, valor em reais e periodicidade (1, 3, 6 ou 12 meses). Pode retirar um plano de novas vendas. O Free permanece disponível. O catálogo inicial inclui `/ajuda`, consulta do servidor, portal e prefixo personalizado no Free. O Premium inclui também exportação de até 1.000 eventos do servidor em JSON. Os recursos selecionáveis correspondem a funções implementadas. Novas funções precisam ser desenvolvidas antes de entrar no catálogo.
+Em **Administração → Planos e cobrança → Configurar plano**, quem tem permissão de edição define nome, descrição, funções, limites por exportação e disponibilidade para novas assinaturas. O Free permanece gratuito e disponível. O prefixo é opcional nos três planos. O comando /ajuda, a consulta do servidor e o portal continuam disponíveis para todos.
 
-O preço inicial do Premium é **R$ 0,01 por mês para teste**. O Mercado Pago pode recusar esse valor por seus limites. Ajuste-o na administração conforme o resultado da homologação. Valores são armazenados em centavos, em BRL. Cada alteração cria uma versão do preço e preserva o valor e período contratados pelas assinaturas anteriores. Alterações de recursos do plano afetam seus assinantes atuais.
+| Plano | Mensal | Trimestral | Semestral | Anual | Exportação inicial por arquivo |
+|---|---:|---:|---:|---:|---|
+| Free | Grátis | — | — | — | Desativada |
+| Plus | R$ 9,90 | R$ 27,90 | R$ 52,90 | R$ 99,00 | 1.000 eventos em JSON |
+| Pro | R$ 19,90 | R$ 55,90 | R$ 105,90 | R$ 199,00 | 5.000 eventos em JSON ou CSV |
+
+Os valores são totais por período e servidor. Deixe um valor em branco para retirar aquele período da oferta, mantendo pelo menos um preço para o plano pago. Desmarque a disponibilidade para suspender todas as novas vendas. A edição de preços cria versões em centavos de BRL. A chave única permite apenas uma oferta vigente por plano e período. As versões anteriores têm `is_current` nulo, preservando IDs, valores e períodos das assinaturas. A API rejeita uma escolha desatualizada no checkout.
+
+A migração mantém o Free e suas configurações, retira o Premium original de novas vendas e mantém suas assinaturas, faturas, permissões e preço contratado. Planos personalizados mantêm a última oferta anterior. Alterações de funções e limites valem também para servidores com contratos ativos. JSON e CSV têm limites independentes de 1 a 5.000 eventos por arquivo, definidos na associação entre plano e função. A API aplica o limite aos eventos mais recentes do servidor autorizado, sem apagar o histórico. O catálogo inclui apenas funções implementadas.
 
 O cliente escolhe um dos servidores vinculados, confere o plano e aceita a recorrência antes de seguir para o checkout hospedado do Mercado Pago. O Nimbo não recebe dados de cartão. Uma tentativa é registrada imediatamente na administração. A autorização da recorrência e o pagamento são estados distintos. O acesso Premium depende de uma fatura paga, consultada na API autenticada do Mercado Pago, com valor e moeda correspondentes ao contrato. O retorno do navegador nunca ativa o plano.
 

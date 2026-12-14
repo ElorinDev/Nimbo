@@ -36,6 +36,31 @@ import {
 import Sqlite from "better-sqlite3";
 import { mysqlDatabase } from "../scripts/discloud/mysql-database.mjs";
 
+test("transferência distingue preços históricos nulos de alterações no catálogo de destino", async () => {
+  mkdirSync("work", { recursive: true });
+  const root = mkdtempSync(resolve("work/catalog-transfer-"));
+  const urls = ["source", "target"].map(name => databaseUrl(`file:${join(root, name + ".db")}`));
+  for (const url of urls)
+    execFileSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], {
+      env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+  const source = createDatabase(urls[0]!);
+  const target = createDatabase(urls[1]!);
+  try {
+    const initial = imageDigest(await readImage(source));
+    assert.equal((await transferDatabase(source, target)).sha256, initial);
+    await target.planPrice.update({
+      where: { id: "nimbo-premium-test-price" }, data: { current: false },
+    });
+    const changed = imageDigest(await readImage(target));
+    assert.notEqual(changed, initial);
+    await assert.rejects(transferDatabase(source, target), /Destino contém/);
+    assert.equal(imageDigest(await readImage(target)), changed);
+  } finally {
+    await Promise.all([source.$disconnect(), target.$disconnect()]);
+  }
+});
+
 const mysqlUrl = process.env.NIMBO_TEST_MYSQL_URL;
 test(
   "MySQL preserva todas as tabelas, acesso, falha transacional e rollback para SQLite",
@@ -249,6 +274,55 @@ test(
         headers: { Cookie: cookie },
       });
       assert.equal(access.status, 200);
+      // Exercise the same versioning and limit update against both MySQL versions.
+      const planResponse = await fetch(origin + "/api/admin/billing", {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(planResponse.status, 200);
+      const pro = (await planResponse.json()).plans.find(
+        (plan: any) => plan.code === "PRO",
+      );
+      assert.equal(pro.prices.length, 4);
+      const edited = await fetch(
+        origin + "/api/admin/billing/plans/nimbo-pro",
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            Origin: origin,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: pro.name,
+            description: pro.description,
+            features: pro.features,
+            active: true,
+            prices: [{ amountCents: 2090, everyMonths: 1 }, pro.prices[3]],
+            limits: { ACTIVITY_CSV: 123, ACTIVITY_EXPORT: 456 },
+            revision: pro.revision,
+          }),
+        },
+      );
+      assert.equal(edited.status, 200);
+      assert.equal(
+        await target.planPrice.count({
+          where: { planId: pro.id, current: true },
+        }),
+        2,
+      );
+      const previous = await target.planPrice.findUniqueOrThrow({
+        where: { id: "nimbo-pro-1" },
+      });
+      assert.equal(previous.current, null);
+      assert.equal(previous.amountCents, 1990);
+      assert.equal(
+        (
+          await target.planFeature.findFirstOrThrow({
+            where: { planId: pro.id, featureCode: "ACTIVITY_CSV" },
+          })
+        ).maxQuantity,
+        123,
+      );
       const csrf = await fetch(origin + "/api/admin/admin-roles", {
         method: "POST",
         headers: {
@@ -300,6 +374,20 @@ test(
         body: "{}",
       });
       assert.equal(supportForbidden.status, 403);
+      assert.equal(
+        (
+          await fetch(origin + "/api/admin/billing/plans/nimbo-pro", {
+            method: "PATCH",
+            headers: {
+              Cookie: `nimbo_admin_session=${supportSession.token}`,
+              Origin: origin,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+          })
+        ).status,
+        403,
+      );
       await target.user.update({
         where: { id: client.id },
         data: { active: false },
@@ -361,7 +449,9 @@ test(
           targetDirectory: string,
         ) => {
           mkdirSync(join(targetDirectory, "prisma/mysql"), { recursive: true });
-          writeJson(join(targetDirectory, "package.json"), { version: "2.0.0" });
+          writeJson(join(targetDirectory, "package.json"), {
+            version: "2.0.0",
+          });
           copyFileSync(
             "prisma/mysql/schema.prisma",
             join(targetDirectory, "prisma/mysql/schema.prisma"),

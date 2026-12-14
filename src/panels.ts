@@ -29,7 +29,13 @@ const actions = [
 ] as const;
 export type PanelAction = (typeof actions)[number];
 export type PanelPage =
-  "home" | "clients" | "profile" | "server" | "plan" | "guide" | "admin";
+  | "home"
+  | "clients"
+  | "profile"
+  | "server"
+  | "plan"
+  | "guide"
+  | "admin";
 export interface PanelContext {
   viewerId: string;
   viewerName: string;
@@ -316,8 +322,16 @@ export function buildPanel(
       usage(embed, context, "Servidor");
       break;
     case "plan": {
-      const exportAllowed =
-        context.entitlement.features.includes("ACTIVITY_EXPORT");
+      const formats = [
+        ["ACTIVITY_EXPORT", "JSON"],
+        ["ACTIVITY_CSV", "CSV"],
+      ] as const;
+      const exports = formats
+        .filter(([code]) => context.entitlement.features.includes(code))
+        .map(
+          ([code, format]) =>
+            `${format} até ${(context.entitlement.limits[code] ?? 1000).toLocaleString("pt-BR")} eventos`,
+        );
       embed = baseEmbed(context, "Plano e recursos")
         .setDescription(
           "O plano pertence a este servidor e define os recursos disponíveis para sua comunidade.",
@@ -352,8 +366,8 @@ export function buildPanel(
           },
           {
             name: "Exportação de histórico",
-            value: exportAllowed
-              ? "Incluída no plano: exportação de até 1.000 eventos do servidor em JSON para responsáveis autorizados no portal."
+            value: exports.length
+              ? `Disponível no portal para responsáveis autorizados. ${exports.join(" • ")}.`
               : "Não incluída no plano atual. Consulte os recursos oferecidos no painel do cliente.",
           },
         );

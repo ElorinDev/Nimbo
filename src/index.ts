@@ -34,9 +34,12 @@ async function main(): Promise<void> {
   const database = createDatabase();
   await database.$connect();
   await database.user.count();
-  await database.webSession.deleteMany({
-    where: { expiresAt: { lt: new Date() } },
-  });
+  // A sondagem do atualizador precisa comparar até as sessões expiradas.
+  const pruneSessions = () =>
+    database.webSession.deleteMany({
+      where: { expiresAt: { lt: new Date() } },
+    });
+  if (!maintenance) await pruneSessions();
   const repository = new SettingsRepository(database);
   const bot = new NimboBot(repository);
   const billing = new BillingService(database, new MercadoPagoGateway(origin));
@@ -96,6 +99,10 @@ async function main(): Promise<void> {
   function activate() {
     if (active) return;
     active = true;
+    if (maintenance)
+      void pruneSessions().catch(() =>
+        console.warn("[Nimbo] Limpeza de sessões pendente."),
+      );
     maintenance = false;
     startBot();
     timer = setInterval(() => {

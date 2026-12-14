@@ -1,3 +1,4 @@
+import { previousCatalog } from "./catalog-migration.mjs";
 import mariadb from "mariadb";
 import { mysqlConnectionOptions } from "../database-configuration.mjs";
 import { databaseIdentity } from "./mysql-cutover.mjs";
@@ -55,7 +56,9 @@ function signatures(tables, expected, includeHistory = false) {
     if (!tables[table]) throw new Error("Tabela anterior ausente.");
     const columns =
       expected?.[table]?.columns ?? Object.keys(tables[table].rows[0] ?? {});
-    const rows = tables[table].rows.map((row) =>
+    const project = previousCatalog(expected, table);
+    const source = tables[table].rows;
+    const rows = (project ? project(source) : source).map((row) =>
       Object.fromEntries(
         columns.map((column) => {
           if (!Object.hasOwn(row, column))

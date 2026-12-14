@@ -666,6 +666,14 @@
         "kind": "scalar"
       },
       {
+        "name": "maxQuantity",
+        "type": "Int",
+        "dbName": "max_quantity",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
         "name": "plan",
         "type": "Plan",
         "dbName": "plan",
@@ -723,6 +731,14 @@
         "name": "everyMonths",
         "type": "Int",
         "dbName": "every_months",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "current",
+        "type": "Boolean",
+        "dbName": "is_current",
         "relationToFields": [],
         "relationFromFields": [],
         "kind": "scalar"

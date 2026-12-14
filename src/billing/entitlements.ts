@@ -1,4 +1,5 @@
 import type { PrismaClient, Prisma } from "../generated/prisma/client.js";
+import { limitsFor } from "./catalog.js";
 import { addMonths } from "./period.js";
 
 export async function guildEntitlement(
@@ -44,6 +45,7 @@ export async function guildEntitlement(
     planName: plan?.name ?? "Free",
     premium: Boolean(paid),
     paidUntil: paid?.paidUntil.toISOString() ?? null,
+    limits: limitsFor(plan?.features ?? []),
     features: plan?.features.map((feature) => feature.featureCode) ?? [
       "CUSTOM_PREFIX",
     ],

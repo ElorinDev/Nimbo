@@ -62,6 +62,10 @@ Referências: [Dockerfile, permissões e volume da Discloud](https://docs.disclo
 
 O protocolo de envio em partes e confirmação final está descrito nas [rotas WebSocket oficiais](https://docs.discloud.com/api-and-sdks/api-overview/applications).
 
+### Atualização do catálogo na versão 0.11.0
+
+As migrações SQLite e MySQL acrescentam colunas de limite e oferta vigente, os planos Plus e Pro, seus preços e vínculos e o recurso CSV. Para um snapshot anterior à coluna `is_current`, o verificador reconhece apenas as adições previstas no catálogo inicial. Compara as colunas anteriores de todas as linhas preexistentes por quantidade e hash. Em snapshots posteriores, os registros novos e as novas colunas entram na comparação integral. Durante a sondagem, a limpeza de sessões expiradas aguarda a ativação.
+
 ## Preparação de MySQL na Discloud
 
 O suporte usa MySQL 8.4 e 9.0, Prisma 7 e o driver `@prisma/adapter-mariadb`. O pacote contém os dois clientes. `DATABASE_URL=file:...` seleciona SQLite e `DATABASE_URL=mysql://...` seleciona MySQL e suas migrações em `prisma/mysql/migrations`. A URL privada deve ser fornecida pelas variáveis protegidas da hospedagem, sem parâmetros. Preserve também a chave de criptografia, a identidade persistente e todas as variáveis de autenticação da instalação.

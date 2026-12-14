@@ -21,6 +21,16 @@ import { can } from "../../src/admin-permissions";
 const money = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const period = (months: number) => (months === 1 ? "mês" : `${months} meses`);
+const cycles = [
+  { months: 1, label: "Mensal" },
+  { months: 3, label: "Trimestral" },
+  { months: 6, label: "Semestral" },
+  { months: 12, label: "Anual" },
+];
+const formats = [
+  { code: "ACTIVITY_EXPORT", format: "json" },
+  { code: "ACTIVITY_CSV", format: "csv" },
+];
 const day = (date: string) => new Date(date).toLocaleDateString("pt-BR");
 const states: Record<string, string> = {
   CREATING: "Em conciliação",
@@ -52,14 +62,32 @@ function PlanEditor({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const free = plan?.code === "FREE";
+  const [enabled, setEnabled] = useState(plan?.features ?? ["CUSTOM_PREFIX"]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const amount = String(data.get("amount") ?? "").replace(",", ".");
-    if (!free && !/^\d{1,5}(\.\d{1,2})?$/u.test(amount)) {
-      setError("Informe o valor em reais com até duas casas decimais.");
-      return;
+    const prices = [];
+    for (const { months, label } of cycles) {
+      const amount = String(data.get(`price-${months}`) ?? "")
+        .trim()
+        .replace(",", ".");
+      if (!amount) continue;
+      if (!/^\d{1,5}(\.\d{1,2})?$/u.test(amount)) {
+        setError(
+          `${label} • Informe o valor em reais com até duas casas decimais.`,
+        );
+        return;
+      }
+      prices.push({
+        everyMonths: months,
+        amountCents: Math.round(Number(amount) * 100),
+      });
     }
+    const limits = Object.fromEntries(
+      formats
+        .filter(({ code }) => enabled.includes(code))
+        .map(({ code }) => [code, Number(data.get(`limit-${code}`))]),
+    );
     setBusy(true);
     setError("");
     try {
@@ -70,9 +98,10 @@ function PlanEditor({
           name: data.get("name"),
           description: data.get("description"),
           active: free || data.get("active") === "on",
-          amountCents: Math.round(Number(amount) * 100),
-          everyMonths: Number(data.get("months")),
-          features: data.getAll("features"),
+          prices,
+          limits,
+          revision: plan?.revision,
+          features: enabled,
         },
       );
       await onSaved();
@@ -116,37 +145,40 @@ function PlanEditor({
               defaultValue={plan?.description ?? ""}
             />
           </label>
-          {!free && (
-            <>
-              <label>
-                Valor em reais
-                <input
-                  name="amount"
-                  inputMode="decimal"
-                  required
-                  defaultValue={((plan?.price?.amountCents ?? 1) / 100).toFixed(
-                    2,
-                  )}
-                />
-                <small>
-                  R$ 0,01 para teste. O provedor pode exigir um valor maior.
-                </small>
-              </label>
-              <label>
-                Cobrar a cada
-                <select
-                  name="months"
-                  defaultValue={plan?.price?.everyMonths ?? 1}
-                >
-                  <option value="1">1 mês</option>
-                  <option value="3">3 meses</option>
-                  <option value="6">6 meses</option>
-                  <option value="12">12 meses</option>
-                </select>
-              </label>
-            </>
-          )}
         </div>
+        {!free && (
+          <fieldset>
+            <legend>Preços por período</legend>
+            <p>
+              Informe o total da cobrança em reais. Deixe em branco para retirar
+              um período de novas vendas.
+            </p>
+            <div className="billing-prices">
+              {cycles.map(({ months, label }) => {
+                const price = plan?.prices.find(
+                  (p) => p.everyMonths === months,
+                );
+                return (
+                  <label key={months}>
+                    {label} (R$)
+                    <input
+                      name={`price-${months}`}
+                      inputMode="decimal"
+                      placeholder="Sem oferta"
+                      defaultValue={
+                        price
+                          ? (price.amountCents / 100)
+                              .toFixed(2)
+                              .replace(".", ",")
+                          : ""
+                      }
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
         <fieldset>
           <legend>Recursos incluídos</legend>
           <p>
@@ -154,18 +186,44 @@ function PlanEditor({
             disponíveis.
           </p>
           {features.map((feature) => (
-            <label className="billing-checkbox" key={feature.code}>
-              <input
-                type="checkbox"
-                name="features"
-                value={feature.code}
-                defaultChecked={plan?.features.includes(feature.code) ?? true}
-              />
-              <span>
-                <strong>{feature.name}</strong>
-                <small>{feature.description}</small>
-              </span>
-            </label>
+            <div key={feature.code} className="plan-resource">
+              <label className="billing-checkbox">
+                <input
+                  type="checkbox"
+                  checked={enabled.includes(feature.code)}
+                  onChange={(event) =>
+                    setEnabled(
+                      event.target.checked
+                        ? [...enabled, feature.code]
+                        : enabled.filter((code) => code !== feature.code),
+                    )
+                  }
+                />
+                <span>
+                  <strong>{feature.name}</strong>
+                  <small>{feature.description}</small>
+                </span>
+              </label>
+              {formats.some((row) => row.code === feature.code) && (
+                <label
+                  hidden={!enabled.includes(feature.code)}
+                  className="resource-limit"
+                >
+                  Eventos por arquivo
+                  <input
+                    type="number"
+                    name={`limit-${feature.code}`}
+                    aria-label={`Eventos por arquivo • ${feature.name}`}
+                    required
+                    min={1}
+                    max={5000}
+                    disabled={!enabled.includes(feature.code)}
+                    defaultValue={plan?.limits[feature.code] ?? 1000}
+                  />
+                  <small>De 1 a 5.000</small>
+                </label>
+              )}
+            </div>
           ))}
         </fieldset>
         {!free && (
@@ -180,8 +238,8 @@ function PlanEditor({
         )}
         <p className="billing-note">
           Novos valores e períodos valem para novas assinaturas. Assinaturas
-          existentes mantêm o preço contratado. Alterações de recursos são
-          aplicadas a todos os servidores deste plano.
+          existentes mantêm o preço contratado. Alterações de funções e limites
+          são aplicadas a todos os servidores deste plano.
         </p>
         {error && (
           <div className="form-error" role="alert">
@@ -214,6 +272,7 @@ export function Billing({
   const [guildId, setGuildId] = useState(overview.guilds[0]?.id ?? "");
   const [edit, setEdit] = useState<BillingPlan | null | undefined>();
   const [selected, setSelected] = useState<BillingPlan>();
+  const [cycle, setCycle] = useState(1);
   const [consent, setConsent] = useState(false);
   const [cancelId, setCancelId] = useState("");
   const [error, setError] = useState("");
@@ -244,6 +303,19 @@ export function Billing({
     setSelected(undefined);
     setConsent(false);
   }, [guildId]);
+  const available = cycles.filter(({ months }) =>
+    data?.plans.some((plan) =>
+      plan.prices.some((price) => price.everyMonths === months),
+    ),
+  );
+  const months = available.some((row) => row.months === cycle)
+    ? cycle
+    : (available[0]?.months ?? 1);
+  const stale =
+    selected &&
+    !data?.plans.some(
+      (plan) => plan.id === selected.id && plan.revision === selected.revision,
+    );
   async function action(
     key: string,
     run: () => Promise<void>,
@@ -264,7 +336,7 @@ export function Billing({
     }
   }
   async function subscribe() {
-    if (!selected?.price) return;
+    if (!selected?.price || stale) return;
     await action(
       "checkout",
       async () => {
@@ -275,6 +347,7 @@ export function Billing({
             guildId,
             planId: selected.id,
             priceId: selected.price!.id,
+            revision: selected.revision,
             consent,
           },
         );
@@ -409,7 +482,7 @@ export function Billing({
               </h2>
               <p>
                 {admin
-                  ? "Configure recursos e valores por servidor."
+                  ? "Configure preços, funções e limites por servidor."
                   : "Cada assinatura vale para um servidor. Cobrança recorrente em reais."}
               </p>
             </div>
@@ -435,83 +508,160 @@ export function Billing({
               }}
             />
           )}
+          {available.length > 0 && (
+            <div
+              className="plan-cycles"
+              role="group"
+              aria-label="Período de cobrança"
+            >
+              {available.map((row) => (
+                <button
+                  type="button"
+                  key={row.months}
+                  aria-pressed={row.months === months}
+                  onClick={() => {
+                    setCycle(row.months);
+                    setSelected(undefined);
+                    setConsent(false);
+                  }}
+                >
+                  {row.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="plan-grid">
-            {data.plans.map((plan) => (
-              <article
-                key={plan.id}
-                className={`plan-card ${plan.code !== "FREE" ? "paid" : ""}`}
-              >
-                <div className="plan-top">
-                  <span className="plan-icon">
-                    {plan.code === "FREE" ? (
-                      <ShieldCheck size={22} />
-                    ) : (
-                      <Crown size={22} />
-                    )}
-                  </span>
-                  {!plan.active && (
-                    <span className="status-tag neutral">Indisponível</span>
-                  )}
-                </div>
-                <h3>{plan.name}</h3>
-                <p>{plan.description}</p>
-                <div className="plan-price">
-                  <strong>{money(plan.price?.amountCents ?? 0)}</strong>
-                  <span>
-                    {plan.price
-                      ? `/ ${period(plan.price.everyMonths)}`
-                      : "/ sem cobrança"}
-                  </span>
-                </div>
-                <ul>
-                  <li>
-                    <Check size={16} />
-                    Comando /ajuda e portal
-                  </li>
-                  <li>
-                    <Check size={16} />
-                    Consulta do servidor
-                  </li>
-                  {data.features
-                    .filter((feature) => plan.features.includes(feature.code))
-                    .map((feature) => (
-                      <li key={feature.code}>
+            {data.plans
+              .filter((plan) => plan.code === "FREE" || plan.prices.length)
+              .map((item) => {
+                const plan = {
+                  ...item,
+                  price:
+                    item.prices.find((price) => price.everyMonths === months) ??
+                    null,
+                };
+                return (
+                  <article
+                    key={plan.id}
+                    className={`plan-card ${plan.code !== "FREE" ? "paid" : ""}`}
+                  >
+                    <div className="plan-top">
+                      <span className="plan-icon">
+                        {plan.code === "FREE" ? (
+                          <ShieldCheck size={22} />
+                        ) : (
+                          <Crown size={22} />
+                        )}
+                      </span>
+                      {plan.code === "PLUS" && plan.active && plan.price && (
+                        <span className="status-tag recommended">
+                          Recomendado
+                        </span>
+                      )}
+                      {!plan.active && (
+                        <span className="status-tag neutral">Indisponível</span>
+                      )}
+                    </div>
+                    <h3>{plan.name}</h3>
+                    <p>{plan.description}</p>
+                    <div className="plan-price">
+                      {plan.price || plan.code === "FREE" ? (
+                        <strong>{money(plan.price?.amountCents ?? 0)}</strong>
+                      ) : null}
+                      <span>
+                        {plan.price
+                          ? `/ ${period(plan.price.everyMonths)}`
+                          : plan.code === "FREE"
+                            ? "/ sem cobrança"
+                            : "Sem oferta neste período"}
+                      </span>
+                    </div>
+                    <ul>
+                      <li>
                         <Check size={16} />
-                        {feature.name}
+                        Comando /ajuda e portal
                       </li>
-                    ))}
-                </ul>
-                {admin ? (
-                  can(access, "PLANS_EDIT") ? (
+                      <li>
+                        <Check size={16} />
+                        Consulta do servidor
+                      </li>
+                      {data.features
+                        .filter((feature) =>
+                          plan.features.includes(feature.code),
+                        )
+                        .map((feature) => (
+                          <li key={feature.code}>
+                            <Check size={16} />
+                            {feature.name}
+                            {plan.limits[feature.code]
+                              ? ` · até ${plan.limits[feature.code]!.toLocaleString("pt-BR")} eventos`
+                              : ""}
+                          </li>
+                        ))}
+                    </ul>
+                    {admin ? (
+                      can(access, "PLANS_EDIT") ? (
+                        <button
+                          className="button secondary"
+                          onClick={() => setEdit(plan)}
+                        >
+                          Configurar plano
+                        </button>
+                      ) : null
+                    ) : plan.code === "FREE" ? (
+                      <span className="plan-free-note">
+                        Disponível sem assinatura
+                      </span>
+                    ) : (
+                      <button
+                        className="button primary"
+                        disabled={
+                          !data.ready ||
+                          !guildId ||
+                          Boolean(busy) ||
+                          !plan.price
+                        }
+                        onClick={() => {
+                          setSelected(plan);
+                          setConsent(false);
+                        }}
+                      >
+                        Escolher {plan.name}
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+          </div>
+          {admin &&
+            data.plans
+              .filter((plan) => plan.code !== "FREE" && !plan.prices.length)
+              .map((plan) => (
+                <section key={plan.id} className="panel archived-plan">
+                  <div>
+                    <strong>{plan.name} · Fora de venda</strong>
+                    <p>
+                      Contratos existentes mantêm os valores e a vigência
+                      originais.
+                    </p>
+                  </div>
+                  {can(access, "PLANS_EDIT") && (
                     <button
                       className="button secondary"
                       onClick={() => setEdit(plan)}
                     >
                       Configurar plano
                     </button>
-                  ) : null
-                ) : plan.code === "FREE" ? (
-                  <span className="plan-free-note">
-                    Disponível sem assinatura
-                  </span>
-                ) : (
-                  <button
-                    className="button primary"
-                    disabled={
-                      !data.ready || !guildId || Boolean(busy) || !plan.price
-                    }
-                    onClick={() => {
-                      setSelected(plan);
-                      setConsent(false);
-                    }}
-                  >
-                    Escolher {plan.name}
-                  </button>
-                )}
-              </article>
-            ))}
-          </div>
-          {selected?.price && (
+                  )}
+                </section>
+              ))}
+          {stale && (
+            <div role="alert" className="billing-warning">
+              O plano mudou. Escolha novamente para confirmar os valores e
+              recursos atuais.
+            </div>
+          )}
+          {selected?.price && !stale && (
             <section
               className="panel checkout-confirmation"
               aria-label="Confirmação de assinatura"
@@ -520,6 +670,7 @@ export function Billing({
                 <h2>Confirme sua assinatura</h2>
                 <button
                   className="icon-button"
+                  autoFocus
                   aria-label="Fechar confirmação"
                   onClick={() => setSelected(undefined)}
                 >
@@ -745,17 +896,23 @@ export function Billing({
               </div>
             )}
           </section>
-          {!admin &&
-            entitlement?.features.includes("ACTIVITY_EXPORT") &&
-            guildId && (
-              <a
-                className="button secondary"
-                href={`${apiBase}/guilds/${guildId}/activity/export`}
-              >
-                <Download size={17} />
-                Exportar histórico deste servidor
-              </a>
-            )}
+          {!admin && guildId && entitlement && (
+            <div className="billing-actions">
+              {formats
+                .filter((row) => entitlement.features.includes(row.code))
+                .map(({ code, format }) => (
+                  <a
+                    key={code}
+                    className="button secondary"
+                    href={`${apiBase}/guilds/${guildId}/activity/export?format=${format}`}
+                  >
+                    <Download size={17} />
+                    Exportar {format.toUpperCase()} (até{" "}
+                    {entitlement.limits[code]?.toLocaleString("pt-BR")} eventos)
+                  </a>
+                ))}
+            </div>
+          )}
         </>
       )}
     </div>

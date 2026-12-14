@@ -9,6 +9,11 @@
       "code": "ACTIVITY_EXPORT",
       "name": "Exportação de histórico",
       "description": "Baixar até 1.000 eventos do servidor em um arquivo JSON."
+    },
+    {
+      "code": "ACTIVITY_CSV",
+      "name": "Exportação em CSV",
+      "description": "Baixar eventos do servidor em uma planilha CSV."
     }
   ],
   "plans": [
@@ -17,16 +22,28 @@
       "code": "FREE",
       "name": "Free",
       "description": "O essencial para conectar e configurar sua comunidade.",
-      "active": 1,
-      "created_at": "2026-12-12 17:00:59"
+      "active": 1
     },
     {
       "id": "nimbo-premium",
       "code": "PREMIUM",
       "name": "Premium",
       "description": "Todos os recursos atuais e exportação do histórico por servidor.",
-      "active": 1,
-      "created_at": "2026-12-12 17:00:59"
+      "active": 1
+    },
+    {
+      "id": "nimbo-plus",
+      "code": "PLUS",
+      "name": "Plus",
+      "description": "Exporte o histórico da comunidade em JSON.",
+      "active": 1
+    },
+    {
+      "id": "nimbo-pro",
+      "code": "PRO",
+      "name": "Pro",
+      "description": "Analise mais eventos do servidor em JSON ou em planilhas CSV.",
+      "active": 1
     }
   ],
   "plan_prices": [
@@ -35,21 +52,105 @@
       "plan_id": "nimbo-premium",
       "amount_cents": 1,
       "every_months": 1,
-      "created_at": "2026-12-12 17:00:59"
+      "is_current": null
+    },
+    {
+      "id": "nimbo-plus-1",
+      "plan_id": "nimbo-plus",
+      "amount_cents": 990,
+      "every_months": 1,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-plus-3",
+      "plan_id": "nimbo-plus",
+      "amount_cents": 2790,
+      "every_months": 3,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-plus-6",
+      "plan_id": "nimbo-plus",
+      "amount_cents": 5290,
+      "every_months": 6,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-plus-12",
+      "plan_id": "nimbo-plus",
+      "amount_cents": 9900,
+      "every_months": 12,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-pro-1",
+      "plan_id": "nimbo-pro",
+      "amount_cents": 1990,
+      "every_months": 1,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-pro-3",
+      "plan_id": "nimbo-pro",
+      "amount_cents": 5590,
+      "every_months": 3,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-pro-6",
+      "plan_id": "nimbo-pro",
+      "amount_cents": 10590,
+      "every_months": 6,
+      "is_current": 1
+    },
+    {
+      "id": "nimbo-pro-12",
+      "plan_id": "nimbo-pro",
+      "amount_cents": 19900,
+      "every_months": 12,
+      "is_current": 1
     }
   ],
   "plan_features": [
     {
       "plan_id": "nimbo-free",
-      "feature_code": "CUSTOM_PREFIX"
+      "feature_code": "CUSTOM_PREFIX",
+      "max_quantity": null
     },
     {
       "plan_id": "nimbo-premium",
-      "feature_code": "CUSTOM_PREFIX"
+      "feature_code": "CUSTOM_PREFIX",
+      "max_quantity": null
     },
     {
       "plan_id": "nimbo-premium",
-      "feature_code": "ACTIVITY_EXPORT"
+      "feature_code": "ACTIVITY_EXPORT",
+      "max_quantity": 1000
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CUSTOM_PREFIX",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ACTIVITY_EXPORT",
+      "max_quantity": 1000
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CUSTOM_PREFIX",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ACTIVITY_EXPORT",
+      "max_quantity": 5000
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ACTIVITY_CSV",
+      "max_quantity": 5000
     }
   ],
   "admin_roles": [

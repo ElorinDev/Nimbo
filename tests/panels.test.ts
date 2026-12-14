@@ -27,6 +27,7 @@ const context: PanelContext = {
     premium: false,
     paidUntil: null,
     features: ["CUSTOM_PREFIX"],
+    limits: {},
   },
   portalUrl: "https://nimbo.example/clientes",
   settings: {
@@ -123,6 +124,7 @@ test("plano e recursos diferenciam Free, Premium e prefixo indisponível", () =>
         premium: true,
         paidUntil: "2027-01-03T00:00:00Z",
         features: ["CUSTOM_PREFIX", "ACTIVITY_EXPORT"],
+        limits: { ACTIVITY_EXPORT: 1000 },
       },
     }),
   );
