@@ -360,7 +360,8 @@ export function Support({ overview }: { overview: Overview }) {
               </span>
               <small>
                 {ticket.guild?.name ?? "Conta Nimbo"}
-                {ticket.guild?.premium && <b>Premium</b>}
+                {ticket.guild?.premium && <b>{ticket.guild.planName}</b>}
+                {admin && ticket.guild && ticket.guild.priority > 1 && <b>{ticket.guild.priority === 3 ? "Prioridade máxima" : "Prioritário"}</b>}
               </small>
               <footer>
                 <span>

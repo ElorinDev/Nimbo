@@ -75,7 +75,7 @@ Na Discloud, MySQL exige Diamond, pelo menos 512 MB adicionais dentro da cota de
 ### Homologação antes da troca
 
 1. Execute `npm.cmd ci`, `npm.cmd run check` e `npm.cmd run build`.
-2. Crie uma base MySQL exclusiva de laboratório, com nome começando em `nimbo_test` ou `nimbo_lab`. Defina `NIMBO_TEST_MYSQL_URL` no ambiente de teste e execute `npm.cmd run test:mysql`. Esse teste recusa uma base com usuários existentes, usa registros fictícios nas 30 tabelas e mantém as bases de teste para inspeção. Cada execução precisa de uma base nova.
+2. Crie uma base MySQL exclusiva de laboratório, com nome começando em `nimbo_test` ou `nimbo_lab`. Defina `NIMBO_TEST_MYSQL_URL` no ambiente de teste e execute `npm.cmd run test:mysql`. Esse teste recusa uma base com usuários existentes, usa registros fictícios nas 41 tabelas de domínio e mantém as bases de teste para inspeção. Cada execução precisa de uma base nova.
 3. O teste confere a ida SQLite → MySQL, datas com milissegundos, Unicode, textos longos, hashes e todas as relações. Provoca falha antes do commit e no controlador de atualização após DDL e alteração de dados, confere a restauração e testa o retorno MySQL → SQLite incluindo gravações posteriores à virada.
 4. O portal é exercitado com o banco migrado, incluindo login, cookies HttpOnly, bloqueio de origem externa, isolamento cliente/administração, permissões de Suporte e conta suspensa. O bot e os pagamentos externos usam o ambiente de produção somente após a homologação específica da hospedagem.
 5. Repita a homologação em um aplicativo Discloud separado, com banco e credenciais fictícios. Valide volume, reinício, domínio HTTPS de teste, VLAN e memória. A trava existente de instalação permanece até concluir essa homologação.
@@ -119,3 +119,11 @@ No retorno ao SQLite, depois da transferência inversa e com o serviço parado, 
 
 
 A autenticação RSA do MySQL 8 está habilitada para loopback e rede privada, incluindo os hosts `.discloud` e os hostnames internos sem domínio da VLAN, para permitir o primeiro acesso com `caching_sha2_password` após reiniciar o banco. Hosts públicos usam TLS com validação do certificado e sem recuperação automática da chave RSA. O teste de conexão, o cliente Prisma e os snapshots compartilham essas opções. Consulte as [opções do conector MariaDB para Node.js](https://mariadb.com/docs/connectors/mariadb-connector-nodejs/node-js-connection-options).
+
+## Módulos de comunidade na versão 0.12.0
+
+A migração `20261214120000_community` acrescenta onze tabelas em SQLite e MySQL. Antes da atualização, o supervisor precisa concluir o backup de banco e entrar em manutenção. O comparador da nova versão confere o conteúdo exato das inclusões do catálogo e verifica as assinaturas dos registros anteriores sem depender do preço atual dos planos. Se houver divergência, preserve a cópia anterior e acompanhe o rollback pelo controlador. Não use uma cópia de regras do Discord para restaurar o banco.
+
+Na homologação isolada, registre uma regra, um voto, um saldo, um ticket, seu histórico e uma tarefa futura. Teste uma falha de migração, a volta da versão e a integridade dos registros anteriores à atualização. Para validar alterações posteriores, use nova cópia consistente e confira a transferência em outra base. Não reverta uma base que já recebeu novas gravações sem reconciliá-las.
+
+No app, habilite os intents e as variáveis opcionais somente quando disponíveis. Consulte o [guia dos módulos](FUNCOES-COMUNIDADE.md). Use um servidor Discord de laboratório e dados fictícios para conferir permissões, canais privados, notificações e ações de moderação. A suíte automatizada usa substitutos do Discord e não liga uma segunda instância do bot.

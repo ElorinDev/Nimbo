@@ -487,6 +487,13 @@ export function buildPanel(
         ButtonStyle.Primary,
       ).setDisabled(!prefixAllowed),
     );
+  if (page === "home")
+    navigation.addComponents(
+      new ButtonBuilder()
+        .setLabel("Funções da comunidade")
+        .setStyle(ButtonStyle.Primary)
+        .setCustomId("community:menu:" + context.viewerId),
+    );
   if (page !== "home")
     navigation.addComponents(button(context, "home", "Início"));
   if (context.portalUrl)

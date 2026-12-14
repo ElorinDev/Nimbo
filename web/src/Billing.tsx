@@ -1,3 +1,4 @@
+import { modules, limitLabel } from "../../src/community/modules";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -62,6 +63,12 @@ function PlanEditor({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const free = plan?.code === "FREE";
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("Geral");
+  const groups = [
+    "Geral",
+    ...new Set(Object.values(modules).map((m) => m.group)),
+  ];
   const [enabled, setEnabled] = useState(plan?.features ?? ["CUSTOM_PREFIX"]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,8 +91,12 @@ function PlanEditor({
       });
     }
     const limits = Object.fromEntries(
-      formats
-        .filter(({ code }) => enabled.includes(code))
+      features
+        .filter(
+          ({ code }) =>
+            enabled.includes(code) &&
+            (modules[code]?.unit || formats.some((f) => f.code === code)),
+        )
         .map(({ code }) => [code, Number(data.get(`limit-${code}`))]),
     );
     setBusy(true);
@@ -185,46 +196,93 @@ function PlanEditor({
             O comando /ajuda, o portal e a consulta do servidor estão sempre
             disponíveis.
           </p>
-          {features.map((feature) => (
-            <div key={feature.code} className="plan-resource">
-              <label className="billing-checkbox">
-                <input
-                  type="checkbox"
-                  checked={enabled.includes(feature.code)}
-                  onChange={(event) =>
-                    setEnabled(
-                      event.target.checked
-                        ? [...enabled, feature.code]
-                        : enabled.filter((code) => code !== feature.code),
-                    )
-                  }
-                />
-                <span>
-                  <strong>{feature.name}</strong>
-                  <small>{feature.description}</small>
-                </span>
-              </label>
-              {formats.some((row) => row.code === feature.code) && (
-                <label
-                  hidden={!enabled.includes(feature.code)}
-                  className="resource-limit"
-                >
-                  Eventos por arquivo
+          <div className="module-filters">
+            <select
+              aria-label="Grupo de funções"
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value);
+                setQuery("");
+              }}
+            >
+              {groups.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+            <input
+              aria-label="Buscar função"
+              type="search"
+              placeholder="Buscar em todas as categorias"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <p>{enabled.length} funções incluídas neste plano</p>
+          {features.map((feature) => {
+            const spec = modules[feature.code];
+            const visible = query
+              ? feature.name
+                  .toLocaleLowerCase()
+                  .includes(query.toLocaleLowerCase())
+              : (spec?.group ?? "Geral") === group;
+            return (
+              <div
+                key={feature.code}
+                className="plan-resource"
+                hidden={!visible}
+              >
+                <label className="billing-checkbox">
                   <input
-                    type="number"
-                    name={`limit-${feature.code}`}
-                    aria-label={`Eventos por arquivo • ${feature.name}`}
-                    required
-                    min={1}
-                    max={5000}
-                    disabled={!enabled.includes(feature.code)}
-                    defaultValue={plan?.limits[feature.code] ?? 1000}
+                    type="checkbox"
+                    checked={enabled.includes(feature.code)}
+                    onChange={(event) =>
+                      setEnabled(
+                        event.target.checked
+                          ? [...enabled, feature.code]
+                          : enabled.filter((code) => code !== feature.code),
+                      )
+                    }
                   />
-                  <small>De 1 a 5.000</small>
+                  <span>
+                    <strong>{feature.name}</strong>
+                    <small>{feature.description}</small>
+                  </span>
                 </label>
-              )}
-            </div>
-          ))}
+                {(spec?.unit ||
+                  formats.some((row) => row.code === feature.code)) && (
+                  <label
+                    hidden={!enabled.includes(feature.code)}
+                    className="resource-limit"
+                  >
+                    {spec?.unit || "Eventos por arquivo"}
+                    <input
+                      type="number"
+                      name={`limit-${feature.code}`}
+                      aria-label={`Limite • ${feature.name}`}
+                      onInvalid={() => {
+                        if (!visible) {
+                          setGroup(spec?.group ?? "Geral");
+                          setQuery("");
+                          setError("Confira o limite de " + feature.name + ".");
+                        }
+                      }}
+                      required
+                      min={spec?.unlimited ? 0 : 1}
+                      max={spec?.max ?? 5000}
+                      disabled={!enabled.includes(feature.code)}
+                      defaultValue={
+                        plan?.limits[feature.code] ?? spec?.initial ?? 1000
+                      }
+                    />
+                    <small>
+                      De 1 a {(spec?.max ?? 5000).toLocaleString("pt-BR")}
+                      {spec?.unlimited ? " ou 0 para ilimitado" : ""}
+                    </small>
+                  </label>
+                )}
+              </div>
+            );
+          })}
         </fieldset>
         {!free && (
           <label className="billing-checkbox">
@@ -586,8 +644,10 @@ export function Billing({
                         Consulta do servidor
                       </li>
                       {data.features
-                        .filter((feature) =>
-                          plan.features.includes(feature.code),
+                        .filter(
+                          (feature) =>
+                            plan.features.includes(feature.code) &&
+                            !modules[feature.code],
                         )
                         .map((feature) => (
                           <li key={feature.code}>
@@ -598,6 +658,33 @@ export function Billing({
                               : ""}
                           </li>
                         ))}
+                      {Array.from(
+                        new Set(Object.values(modules).map((m) => m.group)),
+                      ).map((group) => {
+                        const included = data.features.filter(
+                          (f) =>
+                            plan.features.includes(f.code) &&
+                            modules[f.code]?.group === group,
+                        );
+                        return included.length ? (
+                          <li key={group}>
+                            <details className="plan-details">
+                              <summary>
+                                {group} ({included.length})
+                              </summary>
+                              {included.map((f) => (
+                                <p key={f.code}>
+                                  {f.name}
+                                  {plan.limits[f.code] !== undefined
+                                    ? " · " +
+                                      limitLabel(f.code, plan.limits[f.code]!)
+                                    : ""}
+                                </p>
+                              ))}
+                            </details>
+                          </li>
+                        ) : null;
+                      })}
                     </ul>
                     {admin ? (
                       can(access, "PLANS_EDIT") ? (

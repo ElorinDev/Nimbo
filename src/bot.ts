@@ -1,3 +1,5 @@
+import { CommunityRuntime } from "./community/runtime.js";
+import type { CommunityPort } from "./community/routes.js";
 import { ActivityType, Client, Events, GatewayIntentBits } from "discord.js";
 import { readBotConfig } from "./config.js";
 import {
@@ -18,12 +20,19 @@ export interface BotGuild {
 }
 
 export interface PortalBot {
+  community?: CommunityPort;
   status(): BotStatus;
   guilds(): BotGuild[];
 }
 
 export class NimboBot implements PortalBot {
   private client: Client | undefined;
+  private runtime?: CommunityRuntime;
+  readonly community: CommunityPort = {
+    guild: (id) =>
+      this.client?.isReady() ? this.client.guilds.cache.get(id) : undefined,
+    membersEnabled: process.env.ENABLE_MEMBER_EVENTS === "true",
+  };
   private tasks = new Set<Promise<unknown>>();
   private stopping = false;
 
@@ -42,12 +51,15 @@ export class NimboBot implements PortalBot {
     this.stopping = false;
     const config = readBotConfig();
     this.prefixEnabled = config.prefixCommandsEnabled;
-    const intents = [GatewayIntentBits.Guilds];
+    const intents = [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.GuildVoiceStates,
+    ];
+    if (this.community.membersEnabled)
+      intents.push(GatewayIntentBits.GuildMembers);
     if (config.prefixCommandsEnabled)
-      intents.push(
-        GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent,
-      );
+      intents.push(GatewayIntentBits.MessageContent);
     const client = new Client({
       intents,
       allowedMentions: { parse: [], repliedUser: false },
@@ -56,6 +68,13 @@ export class NimboBot implements PortalBot {
       },
     });
     this.client = client;
+    this.runtime = new CommunityRuntime(
+      this.repository,
+      client,
+      (task) => this.track(task),
+      this.prefixEnabled,
+    );
+    this.runtime.start();
     client.once(Events.ClientReady, (ready) => {
       console.info(
         `[Nimbo] ${ready.user.tag} conectado a ${ready.guilds.cache.size} servidor(es).`,
@@ -90,14 +109,18 @@ export class NimboBot implements PortalBot {
     client.on(Events.MessageCreate, (message) => {
       if (this.stopping) return;
       this.track(
-        handleMessage(message, this.repository, this.prefixEnabled).catch(
-          (error: unknown) => {
+        this.runtime!.message(message)
+          .then((handled) =>
+            handled
+              ? undefined
+              : handleMessage(message, this.repository, this.prefixEnabled),
+          )
+          .catch((error: unknown) => {
             console.error(
               "[Nimbo] Falha no comando por prefixo.",
-              error instanceof Error ? error.message : "Erro desconhecido.",
+              error instanceof Error ? error.name : "Erro desconhecido.",
             );
-          },
-        ),
+          }),
       );
     });
     client.on(Events.Error, (error) =>
@@ -152,6 +175,7 @@ export class NimboBot implements PortalBot {
 
   async stop(): Promise<void> {
     this.stopping = true;
+    this.runtime?.stop();
     await this.client?.destroy();
     await Promise.allSettled(this.tasks);
   }

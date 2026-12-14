@@ -1,3 +1,4 @@
+import { modules } from "../community/modules.js";
 import { createHash } from "node:crypto";
 import type {
   Plan,
@@ -13,13 +14,19 @@ export const currentOffers = {
 } as const;
 
 export const exportCodes = ["ACTIVITY_EXPORT", "ACTIVITY_CSV"];
+function quantified(code: string) {
+  return exportCodes.includes(code) || Boolean(modules[code]?.unit);
+}
 export function limitsFor(
   rows: Pick<PlanFeature, "featureCode" | "maxQuantity">[],
 ) {
   return Object.fromEntries(
     rows
-      .filter((row) => exportCodes.includes(row.featureCode))
-      .map((row) => [row.featureCode, row.maxQuantity ?? 1000]),
+      .filter((row) => quantified(row.featureCode))
+      .map((row) => [
+        row.featureCode,
+        row.maxQuantity ?? (modules[row.featureCode]?.unlimited ? 0 : 1000),
+      ]),
   );
 }
 
@@ -59,19 +66,20 @@ export function readLimits(
   for (const [code, value] of Object.entries(input)) {
     if (
       !features.includes(code) ||
-      !exportCodes.includes(code) ||
+      !quantified(code) ||
       !Number.isInteger(value) ||
-      value < 1 ||
-      value > 5000
+      value < (modules[code]?.unlimited ? 0 : 1) ||
+      value > (modules[code]?.max ?? 5000)
     )
       throw new HttpError(
         400,
-        "Informe de 1 a 5.000 eventos por exportação habilitada.",
+        "Confira os limites e os recursos selecionados.",
       );
     limits[code] = value;
   }
   for (const code of features)
-    if (exportCodes.includes(code)) limits[code] ??= old?.limits[code] ?? 1000;
+    if (quantified(code))
+      limits[code] ??= old?.limits[code] ?? modules[code]?.initial ?? 1000;
   return limits;
 }
 

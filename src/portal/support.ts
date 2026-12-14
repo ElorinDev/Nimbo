@@ -170,6 +170,7 @@ async function ticketData(
             name: guild.profile?.name ?? guild.id,
             planName: entitlement.planName,
             premium: entitlement.premium,
+            priority: entitlement.limits.PRIORITY ?? 1,
           }
         : null,
     assignee: assignee

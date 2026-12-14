@@ -32,6 +32,7 @@ export interface SupportTicketItem {
     name: string;
     planName: string;
     premium: boolean;
+    priority: number;
   } | null;
   assignee: { id: string; name: string; available: boolean } | null;
 }

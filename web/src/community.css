@@ -1,0 +1,104 @@
+.module-filters,
+.metric-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.plan-resource[hidden] {
+  display: none;
+}
+.plan-details {
+  width: 100%;
+  font-size: 14px;
+}
+.plan-details summary {
+  cursor: pointer;
+  color: #185a78;
+  font-weight: 600;
+}
+.plan-details p {
+  font-size: 13px;
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+.community {
+  margin-top: 20px;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.community > * {
+  min-width: 0;
+}
+.community .section-heading {
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+.community .plan-cycles button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.community .button {
+  width: fit-content;
+}
+.community fieldset .button {
+  margin-top: 16px;
+}
+.community textarea {
+  border: 1px solid #dce3ed;
+  min-height: 90px;
+  border-radius: 8px;
+  resize: vertical;
+  font: inherit;
+  padding: 10px 12px;
+}
+.community pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.community .plan-resource > div {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.community label {
+  min-width: 0;
+}
+.community .metric-line {
+  grid-template-columns: auto minmax(80px, 1fr) auto;
+  align-items: center;
+  margin: 0;
+}
+.community meter {
+  width: 100%;
+  accent-color: #148fad;
+}
+@media (max-width: 680px) {
+  .community .metric-line,
+  .module-filters {
+    grid-template-columns: 1fr;
+  }
+  .community .plan-cycles {
+    width: 100%;
+  }
+  .community .plan-cycles button {
+    padding: 8px;
+  }
+  .community {
+    padding: 16px;
+  }
+}
+
+.message-preview {
+  border-inline-start: 3px solid currentColor;
+  padding: 0.5rem 1rem;
+  margin-block: 0.75rem;
+}
+.message-preview p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

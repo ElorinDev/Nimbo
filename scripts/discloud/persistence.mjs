@@ -6,6 +6,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { inside, readJob, readJson } from "../update-state.mjs";
 
 const tables = [
+  "community_sets",
+  "community_rules",
+  "rule_runtime",
+  "community_votes",
+  "draw_winners",
+  "member_entries",
+  "community_jobs",
+  "member_birthdays",
+  "guild_tickets",
+  "guild_ticket_messages",
+  "community_metrics",
   "users",
   "password_credentials",
   "web_sessions",

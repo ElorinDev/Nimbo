@@ -311,7 +311,7 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
             data: features.map((code) => ({
               planId: plan.id,
               featureCode: String(code),
-              maxQuantity: limits[code] ?? null,
+              maxQuantity: limits[code] || null,
             })),
           });
         // Nunca alterar o valor, o período ou o ID de uma versão contratada.
