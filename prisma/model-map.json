@@ -4,6 +4,54 @@
     "dbName": "guilds",
     "fields": [
       {
+        "name": "communitySets",
+        "type": "CommunitySet",
+        "dbName": "communitySets",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "entries",
+        "type": "MemberEntry",
+        "dbName": "entries",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "jobs",
+        "type": "CommunityJob",
+        "dbName": "jobs",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "birthdays",
+        "type": "MemberBirthday",
+        "dbName": "birthdays",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "tickets",
+        "type": "GuildTicket",
+        "dbName": "tickets",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "metrics",
+        "type": "CommunityMetric",
+        "dbName": "metrics",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
         "name": "id",
         "type": "String",
         "dbName": "id",
@@ -541,6 +589,14 @@
     "name": "Feature",
     "dbName": "features",
     "fields": [
+      {
+        "name": "rules",
+        "type": "CommunityRule",
+        "dbName": "rules",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
       {
         "name": "code",
         "type": "String",
@@ -2002,6 +2058,836 @@
         ],
         "relationFromFields": [
           "authorId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "CommunitySet",
+    "dbName": "community_sets",
+    "fields": [
+      {
+        "name": "id",
+        "type": "String",
+        "dbName": "id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guildId",
+        "type": "String",
+        "dbName": "guild_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "name",
+        "type": "String",
+        "dbName": "name",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "dbName": "kind",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "createdAt",
+        "type": "DateTime",
+        "dbName": "created_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guild",
+        "type": "Guild",
+        "dbName": "guild",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "guildId"
+        ],
+        "kind": "object"
+      },
+      {
+        "name": "rules",
+        "type": "CommunityRule",
+        "dbName": "rules",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "CommunityRule",
+    "dbName": "community_rules",
+    "fields": [
+      {
+        "name": "id",
+        "type": "String",
+        "dbName": "id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "setId",
+        "type": "String",
+        "dbName": "set_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "featureCode",
+        "type": "String",
+        "dbName": "feature_code",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "label",
+        "type": "String",
+        "dbName": "label",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "body",
+        "type": "String",
+        "dbName": "body",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "trigger",
+        "type": "String",
+        "dbName": "trigger",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "channelId",
+        "type": "String",
+        "dbName": "channel_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "roleId",
+        "type": "String",
+        "dbName": "role_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "value",
+        "type": "Int",
+        "dbName": "value",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "reward",
+        "type": "Int",
+        "dbName": "reward",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "interval",
+        "type": "Int",
+        "dbName": "interval",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "startsAt",
+        "type": "DateTime",
+        "dbName": "starts_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "endsAt",
+        "type": "DateTime",
+        "dbName": "ends_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "createdAt",
+        "type": "DateTime",
+        "dbName": "created_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "removedAt",
+        "type": "DateTime",
+        "dbName": "removed_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "set",
+        "type": "CommunitySet",
+        "dbName": "set",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "setId"
+        ],
+        "kind": "object"
+      },
+      {
+        "name": "feature",
+        "type": "Feature",
+        "dbName": "feature",
+        "relationToFields": [
+          "code"
+        ],
+        "relationFromFields": [
+          "featureCode"
+        ],
+        "kind": "object"
+      },
+      {
+        "name": "runtime",
+        "type": "RuleRuntime",
+        "dbName": "runtime",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "votes",
+        "type": "CommunityVote",
+        "dbName": "votes",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "winners",
+        "type": "DrawWinner",
+        "dbName": "winners",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      },
+      {
+        "name": "purchases",
+        "type": "MemberEntry",
+        "dbName": "purchases",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "RuleRuntime",
+    "dbName": "rule_runtime",
+    "fields": [
+      {
+        "name": "ruleId",
+        "type": "String",
+        "dbName": "rule_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "messageId",
+        "type": "String",
+        "dbName": "message_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "cursor",
+        "type": "String",
+        "dbName": "cursor",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "nextAt",
+        "type": "DateTime",
+        "dbName": "next_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "status",
+        "type": "String",
+        "dbName": "status",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "secretHash",
+        "type": "String",
+        "dbName": "secret_hash",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "rule",
+        "type": "CommunityRule",
+        "dbName": "rule",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "ruleId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "CommunityVote",
+    "dbName": "community_votes",
+    "fields": [
+      {
+        "name": "ruleId",
+        "type": "String",
+        "dbName": "rule_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "choice",
+        "type": "Int",
+        "dbName": "choice",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "rule",
+        "type": "CommunityRule",
+        "dbName": "rule",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "ruleId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "DrawWinner",
+    "dbName": "draw_winners",
+    "fields": [
+      {
+        "name": "ruleId",
+        "type": "String",
+        "dbName": "rule_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "rule",
+        "type": "CommunityRule",
+        "dbName": "rule",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "ruleId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "MemberEntry",
+    "dbName": "member_entries",
+    "fields": [
+      {
+        "name": "productId",
+        "type": "String",
+        "dbName": "product_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "product",
+        "type": "CommunityRule",
+        "dbName": "product",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "productId"
+        ],
+        "kind": "object"
+      },
+      {
+        "name": "id",
+        "type": "String",
+        "dbName": "id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guildId",
+        "type": "String",
+        "dbName": "guild_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "dbName": "kind",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "amount",
+        "type": "Int",
+        "dbName": "amount",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "detail",
+        "type": "String",
+        "dbName": "detail",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "actorId",
+        "type": "String",
+        "dbName": "actor_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "reference",
+        "type": "String",
+        "dbName": "reference",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "createdAt",
+        "type": "DateTime",
+        "dbName": "created_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guild",
+        "type": "Guild",
+        "dbName": "guild",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "guildId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "CommunityJob",
+    "dbName": "community_jobs",
+    "fields": [
+      {
+        "name": "id",
+        "type": "String",
+        "dbName": "id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guildId",
+        "type": "String",
+        "dbName": "guild_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "dbName": "kind",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "body",
+        "type": "String",
+        "dbName": "body",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "dueAt",
+        "type": "DateTime",
+        "dbName": "due_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guild",
+        "type": "Guild",
+        "dbName": "guild",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "guildId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "MemberBirthday",
+    "dbName": "member_birthdays",
+    "fields": [
+      {
+        "name": "guildId",
+        "type": "String",
+        "dbName": "guild_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "day",
+        "type": "Int",
+        "dbName": "day",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "month",
+        "type": "Int",
+        "dbName": "month",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guild",
+        "type": "Guild",
+        "dbName": "guild",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "guildId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "GuildTicket",
+    "dbName": "guild_tickets",
+    "fields": [
+      {
+        "name": "id",
+        "type": "String",
+        "dbName": "id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guildId",
+        "type": "String",
+        "dbName": "guild_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "threadId",
+        "type": "String",
+        "dbName": "thread_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "category",
+        "type": "String",
+        "dbName": "category",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "assigneeId",
+        "type": "String",
+        "dbName": "assignee_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "createdAt",
+        "type": "DateTime",
+        "dbName": "created_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "closedAt",
+        "type": "DateTime",
+        "dbName": "closed_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "alertedAt",
+        "type": "DateTime",
+        "dbName": "alerted_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "rating",
+        "type": "Int",
+        "dbName": "rating",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guild",
+        "type": "Guild",
+        "dbName": "guild",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "guildId"
+        ],
+        "kind": "object"
+      },
+      {
+        "name": "messages",
+        "type": "GuildTicketMessage",
+        "dbName": "messages",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "GuildTicketMessage",
+    "dbName": "guild_ticket_messages",
+    "fields": [
+      {
+        "name": "id",
+        "type": "String",
+        "dbName": "id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "ticketId",
+        "type": "String",
+        "dbName": "ticket_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "discordId",
+        "type": "String",
+        "dbName": "discord_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "body",
+        "type": "String",
+        "dbName": "body",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "createdAt",
+        "type": "DateTime",
+        "dbName": "created_at",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "ticket",
+        "type": "GuildTicket",
+        "dbName": "ticket",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "ticketId"
+        ],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "CommunityMetric",
+    "dbName": "community_metrics",
+    "fields": [
+      {
+        "name": "guildId",
+        "type": "String",
+        "dbName": "guild_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "hour",
+        "type": "DateTime",
+        "dbName": "hour",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "kind",
+        "type": "String",
+        "dbName": "kind",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "quantity",
+        "type": "Int",
+        "dbName": "quantity",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "guild",
+        "type": "Guild",
+        "dbName": "guild",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "guildId"
         ],
         "kind": "object"
       }

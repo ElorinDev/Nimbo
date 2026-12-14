@@ -24,6 +24,7 @@ import {
   verifyPassword,
 } from "./auth.js";
 import type { Overview, PortalGuild } from "./contracts.js";
+import { integrationRoutes, communityRoutes } from "../community/routes.js";
 import { BillingService } from "../billing/service.js";
 import { MercadoPagoGateway } from "../billing/gateway.js";
 import { registerBillingRoutes, registerWebhook } from "../billing/routes.js";
@@ -244,6 +245,7 @@ export function createPortalApp(options: PortalOptions) {
     }
     next();
   });
+  integrationRoutes(app, database, bot);
   registerWebhook(
     app,
     billing,
@@ -915,6 +917,7 @@ export function createPortalApp(options: PortalOptions) {
   registerActivityRoutes(app, database, (user) => discord.synchronize(user));
   registerUpdateRoutes(app, database, options.updates);
   registerDatabaseRoutes(app, database, options.databaseConfiguration);
+  communityRoutes(app, database, bot, (user, id) => discord.authorize(user, id));
   registerBillingRoutes(app, billing);
   app.use("/api", () => {
     throw new HttpError(404, "Esta operação não foi encontrada.");

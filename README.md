@@ -131,9 +131,15 @@ npm.cmd run account:recover -- --email administrador@exemplo.com
 
 Abra o link impresso no navegador e defina a nova senha. O comando não altera a senha imediatamente. Trate o link como uma credencial temporária e não o publique em logs compartilhados. O portal informa quando a recuperação por email ainda não está disponível.
 
+## Funções da comunidade
+
+Consulte o [catálogo de funções, cotas e permissões](FUNCOES-COMUNIDADE.md). Na Administração, abra **Planos e cobrança → Configurar plano** e use a busca ou o filtro de categorias. Na área do cliente, abra **Configurações → Funções da comunidade → Gerenciar** para escolher o canal, o cargo, a mensagem ou o horário de cada regra do servidor. Os membros acessam as opções disponíveis pelo botão **Funções da comunidade** do `/ajuda`.
+
+A migração da versão 0.12.0 adiciona o catálogo aos planos padrão Free, Plus e Pro. Ela mantém preços, assinaturas, histórico e planos personalizados. Nenhum servidor recebe automações ativas por padrão. Confira os requisitos da instalação antes de oferecer integrações externas.
+
 ## Planos e cobrança por servidor
 
-Em **Administração → Planos e cobrança → Configurar plano**, quem tem permissão de edição define nome, descrição, funções, limites por exportação e disponibilidade para novas assinaturas. O Free permanece gratuito e disponível. O prefixo é opcional nos três planos. O comando /ajuda, a consulta do servidor e o portal continuam disponíveis para todos.
+Em **Administração → Planos e cobrança → Configurar plano**, quem tem permissão de edição define nome, descrição, funções, limites por recurso e disponibilidade para novas assinaturas. O Free permanece gratuito e disponível. O prefixo é opcional nos três planos. O comando /ajuda, a consulta do servidor e o portal continuam disponíveis para todos.
 
 | Plano | Mensal | Trimestral | Semestral | Anual | Exportação inicial por arquivo |
 |---|---:|---:|---:|---:|---|

@@ -26,6 +26,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
+import { Community } from "./Community";
 import { DatabaseSettings } from "./DatabaseSettings";
 import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
 import { ActivityPage, RecentActivity } from "./Activity";
@@ -892,6 +893,9 @@ export function Dashboard({
                       }
                       onSaved={() => saved("Configurações salvas no servidor.")}
                     />
+                    {guild.installed && (
+                      <Community key={"community-" + guild.id} guild={guild} />
+                    )}
                     <aside className="info-note">
                       <CircleHelp size={18} />
                       <p>

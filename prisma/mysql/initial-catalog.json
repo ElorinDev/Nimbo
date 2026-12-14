@@ -14,6 +14,596 @@
       "code": "ACTIVITY_CSV",
       "name": "Exportação em CSV",
       "description": "Baixar eventos do servidor em uma planilha CSV."
+    },
+    {
+      "code": "WARN",
+      "name": "Advertências",
+      "description": "Registre uma advertência pela central do Discord."
+    },
+    {
+      "code": "BAN",
+      "name": "Banimento",
+      "description": "Remova um membro e bloqueie o retorno."
+    },
+    {
+      "code": "KICK",
+      "name": "Expulsão",
+      "description": "Remova um membro do servidor."
+    },
+    {
+      "code": "MUTE",
+      "name": "Silenciamento",
+      "description": "Aplique um tempo de espera em minutos."
+    },
+    {
+      "code": "CLEAN",
+      "name": "Limpeza",
+      "description": "Remova mensagens recentes do canal."
+    },
+    {
+      "code": "MOD_DAYS",
+      "name": "Histórico de moderação",
+      "description": "Consulte ações recentes no portal."
+    },
+    {
+      "code": "TEMP_BAN",
+      "name": "Banimento temporário",
+      "description": "Programe o fim de um banimento em minutos."
+    },
+    {
+      "code": "AUTO_PUNISH",
+      "name": "Punições automáticas",
+      "description": "Silencie por 10 minutos após advertências em 24 horas."
+    },
+    {
+      "code": "SPAM",
+      "name": "Antispam",
+      "description": "Bloqueie excessos em dez segundos."
+    },
+    {
+      "code": "RAID",
+      "name": "Proteção contra raids",
+      "description": "Alerta de entradas em dez segundos. Combine com verificação para proteger canais."
+    },
+    {
+      "code": "WORD",
+      "name": "Filtro de palavras",
+      "description": "Bloqueie mensagens contendo o termo."
+    },
+    {
+      "code": "INVITE",
+      "name": "Bloqueio de convites",
+      "description": "Bloqueie links de convite Discord."
+    },
+    {
+      "code": "FILTER",
+      "name": "Regras por canal",
+      "description": "Bloqueie o termo no canal selecionado."
+    },
+    {
+      "code": "VERIFY",
+      "name": "Verificação de membros",
+      "description": "Exija a confirmação em um botão para atribuir o cargo de acesso."
+    },
+    {
+      "code": "YOUNG",
+      "name": "Contas recentes",
+      "description": "Avise quando uma conta tiver menos dias que o mínimo definido."
+    },
+    {
+      "code": "LOG",
+      "name": "Registro de eventos",
+      "description": "Envie avisos de entrada, saída e moderação."
+    },
+    {
+      "code": "CLEAN_TIMER",
+      "name": "Limpeza programada",
+      "description": "Apague até o limite do plano em intervalos de minutos."
+    },
+    {
+      "code": "WELCOME",
+      "name": "Boas-vindas",
+      "description": "Cumprimente novos membros."
+    },
+    {
+      "code": "GOODBYE",
+      "name": "Despedidas",
+      "description": "Publique uma mensagem na saída de membros."
+    },
+    {
+      "code": "WELCOME_CARD",
+      "name": "Cartão de boas-vindas",
+      "description": "Gere uma imagem com o nome do novo membro."
+    },
+    {
+      "code": "THEME",
+      "name": "Tema dos cartões",
+      "description": "Defina uma cor hexadecimal para cartões e embeds."
+    },
+    {
+      "code": "DM",
+      "name": "Boas-vindas por mensagem privada",
+      "description": "Envie uma mensagem ao entrar."
+    },
+    {
+      "code": "AUTO_ROLE",
+      "name": "Cargos automáticos",
+      "description": "Atribua o cargo na entrada."
+    },
+    {
+      "code": "ROLE_PANEL",
+      "name": "Cargos por botão",
+      "description": "Publique um botão para entrar e sair de um cargo."
+    },
+    {
+      "code": "ROLE_CONDITION",
+      "name": "Cargos condicionais",
+      "description": "Conceda um cargo após o mínimo de dias de idade da conta na entrada."
+    },
+    {
+      "code": "TEMP_ROLE",
+      "name": "Cargos temporários",
+      "description": "Conceda um cargo na entrada por uma duração em minutos."
+    },
+    {
+      "code": "COUNT",
+      "name": "Contador de membros",
+      "description": "Atualize o nome de um canal com o total de membros."
+    },
+    {
+      "code": "BIRTHDAY",
+      "name": "Aniversários",
+      "description": "Membros cadastram dia e mês na central e recebem uma homenagem."
+    },
+    {
+      "code": "BIRTHDAY_STYLE",
+      "name": "Mensagem de aniversário",
+      "description": "Personalize a homenagem."
+    },
+    {
+      "code": "NICK",
+      "name": "Apelido do bot",
+      "description": "Configure o nome local do Nimbo."
+    },
+    {
+      "code": "PERMISSIONS",
+      "name": "Permissões por cargo",
+      "description": "Restrinja ferramentas de moderação a cargos selecionados, mantendo as permissões nativas."
+    },
+    {
+      "code": "TICKET",
+      "name": "Painéis de tickets",
+      "description": "Abra atendimentos em tópicos privados pelo Discord."
+    },
+    {
+      "code": "CATEGORY",
+      "name": "Categorias de atendimento",
+      "description": "Organize os pedidos por categoria."
+    },
+    {
+      "code": "OPEN_LIMIT",
+      "name": "Tickets simultâneos",
+      "description": "Controle quantos tickets podem ficar abertos."
+    },
+    {
+      "code": "TICKET_DAYS",
+      "name": "Histórico de tickets",
+      "description": "Limite o período consultável sem excluir registros."
+    },
+    {
+      "code": "TRANSCRIPT",
+      "name": "Transcrição",
+      "description": "Baixe a conversa registrada em texto."
+    },
+    {
+      "code": "CLAIM",
+      "name": "Assumir atendimento",
+      "description": "Permita que moderadores assumam um ticket."
+    },
+    {
+      "code": "TRANSFER",
+      "name": "Transferir atendimento",
+      "description": "Transfira o ticket para outro moderador."
+    },
+    {
+      "code": "RATING",
+      "name": "Avaliação de atendimento",
+      "description": "O autor pode avaliar o atendimento de 1 a 5."
+    },
+    {
+      "code": "TICKET_FORM",
+      "name": "Formulários",
+      "description": "Personalize a pergunta de abertura por categoria."
+    },
+    {
+      "code": "HOURS",
+      "name": "Horário de atendimento",
+      "description": "Restrinja aberturas à faixa horária de Brasília."
+    },
+    {
+      "code": "AGENTS",
+      "name": "Relatórios de atendentes",
+      "description": "Compare volume e avaliações da equipe."
+    },
+    {
+      "code": "DESK",
+      "name": "Atendimento pelo portal",
+      "description": "Leia e responda tickets do Discord no portal."
+    },
+    {
+      "code": "SLA",
+      "name": "Prazo de atendimento",
+      "description": "Avise a equipe sobre tickets sem resposta."
+    },
+    {
+      "code": "XP",
+      "name": "XP por mensagens",
+      "description": "Pontue no máximo uma mensagem por minuto por membro."
+    },
+    {
+      "code": "VOICE_XP",
+      "name": "XP por voz",
+      "description": "Pontue minutos ativos em canais de voz."
+    },
+    {
+      "code": "RANK",
+      "name": "Ranking geral",
+      "description": "Mostre os líderes em XP na central."
+    },
+    {
+      "code": "PERIOD_RANK",
+      "name": "Ranking semanal e mensal",
+      "description": "Consulte últimos 7 ou 30 dias."
+    },
+    {
+      "code": "LEVEL_CARD",
+      "name": "Cartão de nível",
+      "description": "Mostre o progresso do membro em uma imagem."
+    },
+    {
+      "code": "LEVEL_ROLE",
+      "name": "Cargos por nível",
+      "description": "Conceda o cargo ao alcançar o nível."
+    },
+    {
+      "code": "MULTIPLIER",
+      "name": "Multiplicador de XP",
+      "description": "Multiplique a pontuação de um cargo."
+    },
+    {
+      "code": "DOUBLE_XP",
+      "name": "Evento de XP em dobro",
+      "description": "Dobre o XP durante o período escolhido."
+    },
+    {
+      "code": "SEASON",
+      "name": "Temporadas",
+      "description": "Classifique membros entre duas datas."
+    },
+    {
+      "code": "REP",
+      "name": "Reputação",
+      "description": "Reconheça outro membro uma vez por dia."
+    },
+    {
+      "code": "ACHIEVEMENT",
+      "name": "Conquistas",
+      "description": "Desbloqueie um título com o total de XP."
+    },
+    {
+      "code": "WEB_RANK",
+      "name": "Ranking no portal",
+      "description": "Veja o ranking no portal de clientes."
+    },
+    {
+      "code": "GAME",
+      "name": "Minijogos",
+      "description": "Jogue dados e pedra, papel e tesoura."
+    },
+    {
+      "code": "TOURNAMENT",
+      "name": "Campeonato",
+      "description": "Compare vitórias em minijogos durante o evento."
+    },
+    {
+      "code": "WALLET",
+      "name": "Moeda virtual",
+      "description": "Consulte o saldo sem conversão para dinheiro real."
+    },
+    {
+      "code": "DAILY",
+      "name": "Recompensa diária",
+      "description": "Credite moedas uma vez ao dia."
+    },
+    {
+      "code": "PAY",
+      "name": "Transferências",
+      "description": "Envie moedas a outros membros."
+    },
+    {
+      "code": "STORE",
+      "name": "Loja",
+      "description": "Ofereça itens virtuais por moedas."
+    },
+    {
+      "code": "INVENTORY",
+      "name": "Inventário",
+      "description": "Veja compras realizadas."
+    },
+    {
+      "code": "CURRENCY",
+      "name": "Nome da moeda",
+      "description": "Personalize a moeda do servidor."
+    },
+    {
+      "code": "BUY_ROLE",
+      "name": "Compra de cargos",
+      "description": "Ofereça cargos por moedas na loja."
+    },
+    {
+      "code": "ACTIVITY_REWARD",
+      "name": "Moedas por atividade",
+      "description": "Recompense mensagens com intervalo de um minuto."
+    },
+    {
+      "code": "MISSION",
+      "name": "Missão diária",
+      "description": "Premie a primeira participação diária com XP."
+    },
+    {
+      "code": "QUEST",
+      "name": "Missão personalizada",
+      "description": "Premie a meta de XP diário em moedas."
+    },
+    {
+      "code": "ECON_ADMIN",
+      "name": "Gestão de saldos",
+      "description": "Credite ou debite moedas com motivo registrado."
+    },
+    {
+      "code": "GIVEAWAY",
+      "name": "Sorteios",
+      "description": "Publique um sorteio com participação por botão."
+    },
+    {
+      "code": "WINNERS",
+      "name": "Ganhadores por sorteio",
+      "description": "Limite o número de ganhadores por evento."
+    },
+    {
+      "code": "REQUIRED_ROLE",
+      "name": "Requisito de participação",
+      "description": "Exija um cargo para participação."
+    },
+    {
+      "code": "BONUS_ROLE",
+      "name": "Participação extra",
+      "description": "Conceda uma chance adicional ao cargo."
+    },
+    {
+      "code": "SCHEDULE_DRAW",
+      "name": "Sorteios agendados",
+      "description": "Permita escolher uma data para abertura."
+    },
+    {
+      "code": "POLL",
+      "name": "Enquetes",
+      "description": "Colete votos de sim ou não até o encerramento."
+    },
+    {
+      "code": "SCHEDULE_POLL",
+      "name": "Enquetes agendadas",
+      "description": "Defina a data de abertura."
+    },
+    {
+      "code": "SUGGEST",
+      "name": "Sugestões",
+      "description": "Receba sugestões pela central do Discord."
+    },
+    {
+      "code": "APPROVAL",
+      "name": "Aprovação de sugestões",
+      "description": "Modere antes da publicação."
+    },
+    {
+      "code": "PARTICIPATION",
+      "name": "Relatórios de participação",
+      "description": "Veja totais por enquete ou sorteio."
+    },
+    {
+      "code": "COMMAND",
+      "name": "Comandos personalizados",
+      "description": "Responda a um comando pela central ou pelo prefixo."
+    },
+    {
+      "code": "REPLY",
+      "name": "Respostas automáticas",
+      "description": "Responda a uma frase exata."
+    },
+    {
+      "code": "SCHEDULE",
+      "name": "Mensagens agendadas",
+      "description": "Envie uma mensagem no horário definido."
+    },
+    {
+      "code": "REPEAT",
+      "name": "Mensagens recorrentes",
+      "description": "Repita a publicação em intervalos de minutos."
+    },
+    {
+      "code": "EMBED",
+      "name": "Criador de embeds",
+      "description": "Publique um cartão com título e descrição."
+    },
+    {
+      "code": "BRANDLESS",
+      "name": "Remover marca",
+      "description": "Oculte a assinatura nos cartões do servidor."
+    },
+    {
+      "code": "CONDITION",
+      "name": "Automações condicionais",
+      "description": "Responda à frase apenas para o cargo e canal selecionados."
+    },
+    {
+      "code": "WEBHOOK",
+      "name": "Webhook de entrada",
+      "description": "Receba mensagens de integrações externas no canal."
+    },
+    {
+      "code": "API",
+      "name": "API de integração",
+      "description": "Consulte indicadores agregados com chave própria."
+    },
+    {
+      "code": "USER_INFO",
+      "name": "Perfil e avatar",
+      "description": "Consulte dados públicos e banner de um membro."
+    },
+    {
+      "code": "CALC",
+      "name": "Calculadora",
+      "description": "Calcule operações aritméticas simples."
+    },
+    {
+      "code": "REMINDER",
+      "name": "Lembretes pessoais",
+      "description": "Envie lembretes privados."
+    },
+    {
+      "code": "TIME",
+      "name": "Conversão de horário",
+      "description": "Converta horários para o fuso do Discord."
+    },
+    {
+      "code": "STATUS",
+      "name": "Status e latência",
+      "description": "Confira conexão e latência."
+    },
+    {
+      "code": "YOUTUBE",
+      "name": "YouTube",
+      "description": "Avise quando o canal publicar um vídeo."
+    },
+    {
+      "code": "TWITCH",
+      "name": "Twitch",
+      "description": "Avise quando a transmissão começar."
+    },
+    {
+      "code": "RSS",
+      "name": "Feeds RSS",
+      "description": "Acompanhe um feed HTTPS autorizado na instalação."
+    },
+    {
+      "code": "NOTICE_BODY",
+      "name": "Mensagem de notificação",
+      "description": "Personalize o anúncio de conteúdo."
+    },
+    {
+      "code": "NOTICE_ROLE",
+      "name": "Menção de cargo",
+      "description": "Notifique o cargo selecionado."
+    },
+    {
+      "code": "NOTICE_FILTER",
+      "name": "Filtro de conteúdo",
+      "description": "Exija um termo no título."
+    },
+    {
+      "code": "GROWTH",
+      "name": "Crescimento da comunidade",
+      "description": "Registre e compare entradas e saídas."
+    },
+    {
+      "code": "MESSAGES",
+      "name": "Estatísticas de mensagens",
+      "description": "Conte mensagens sem guardar seu conteúdo."
+    },
+    {
+      "code": "VOICE",
+      "name": "Estatísticas de voz",
+      "description": "Conte minutos ativos em voz."
+    },
+    {
+      "code": "PEAK",
+      "name": "Horários de pico",
+      "description": "Identifique as horas com maior atividade."
+    },
+    {
+      "code": "MONTHLY",
+      "name": "Relatórios mensais",
+      "description": "Publique um resumo no início de cada mês."
+    },
+    {
+      "code": "PDF",
+      "name": "Relatório em PDF",
+      "description": "Exporte indicadores agregados do servidor."
+    },
+    {
+      "code": "BACKUP",
+      "name": "Backup de configurações",
+      "description": "Salve uma cópia manual das regras do servidor."
+    },
+    {
+      "code": "AUTO_BACKUP",
+      "name": "Backup automático",
+      "description": "Crie uma cópia diária das configurações."
+    },
+    {
+      "code": "TEMPLATE",
+      "name": "Modelos de configuração",
+      "description": "Salve conjuntos de regras reutilizáveis."
+    },
+    {
+      "code": "REPEAT_SPAM",
+      "name": "Antispam por repetição",
+      "description": "Bloqueie mensagens idênticas acima do limite em 30 segundos."
+    },
+    {
+      "code": "ROLE_FILTER",
+      "name": "Filtro por cargo",
+      "description": "Bloqueie o termo para membros com o cargo escolhido."
+    },
+    {
+      "code": "RAID_LOCK",
+      "name": "Pausa após raid",
+      "description": "Defina minutos de bloqueio da verificação e dos cargos de entrada após o alerta de raid."
+    },
+    {
+      "code": "RAID_WINDOW",
+      "name": "Janela de detecção",
+      "description": "Personalize a janela de entradas em segundos, de 1 a 60."
+    },
+    {
+      "code": "VERIFY_AGE",
+      "name": "Idade mínima para verificação",
+      "description": "Exija uma idade mínima da conta em dias para liberar o cargo."
+    },
+    {
+      "code": "VERIFY_TEXT",
+      "name": "Confirmação personalizada",
+      "description": "Peça a digitação da frase de aceite antes de liberar o cargo de verificação."
+    },
+    {
+      "code": "TRANSCRIPT_DETAIL",
+      "name": "Transcrição detalhada",
+      "description": "Inclua identificação do ticket, categoria, abertura e responsável no arquivo da conversa."
+    },
+    {
+      "code": "AGENT_TIMES",
+      "name": "Tempo de atendimento",
+      "description": "Mostre o tempo médio até o encerramento dos tickets por responsável."
+    },
+    {
+      "code": "ECON_REPORT",
+      "name": "Consulta de economia",
+      "description": "Consulte os saldos mais altos da comunidade na aba Indicadores."
+    },
+    {
+      "code": "PRIORITY",
+      "name": "Prioridade do suporte Nimbo",
+      "description": "Identifique a prioridade na fila de chamados do portal. Use 1 para normal, 2 para prioritária e 3 para máxima."
     }
   ],
   "plans": [
@@ -151,6 +741,1411 @@
       "plan_id": "nimbo-pro",
       "feature_code": "ACTIVITY_CSV",
       "max_quantity": 5000
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "WARN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WARN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WARN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "BAN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BAN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BAN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "KICK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "KICK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "KICK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "MUTE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "MUTE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "MUTE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "CLEAN",
+      "max_quantity": 25
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CLEAN",
+      "max_quantity": 75
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CLEAN",
+      "max_quantity": 100
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "MOD_DAYS",
+      "max_quantity": 7
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "MOD_DAYS",
+      "max_quantity": 90
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "MOD_DAYS",
+      "max_quantity": 365
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TEMP_BAN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TEMP_BAN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "AUTO_PUNISH",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "AUTO_PUNISH",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "SPAM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "SPAM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SPAM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "RAID",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "RAID",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "RAID",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "WORD",
+      "max_quantity": 20
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WORD",
+      "max_quantity": 200
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WORD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "INVITE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "INVITE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "INVITE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "FILTER",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "FILTER",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "FILTER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "VERIFY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "VERIFY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "VERIFY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "YOUNG",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "YOUNG",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "LOG",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "LOG",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "LOG",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CLEAN_TIMER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CLEAN_TIMER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "WELCOME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WELCOME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WELCOME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "GOODBYE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "GOODBYE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "GOODBYE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "WELCOME_CARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WELCOME_CARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WELCOME_CARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "THEME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "THEME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "DM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "DM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "AUTO_ROLE",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "AUTO_ROLE",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "AUTO_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "ROLE_PANEL",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ROLE_PANEL",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ROLE_PANEL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ROLE_CONDITION",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ROLE_CONDITION",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TEMP_ROLE",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TEMP_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "COUNT",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "COUNT",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "COUNT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "BIRTHDAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BIRTHDAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BIRTHDAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BIRTHDAY_STYLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BIRTHDAY_STYLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "NICK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "NICK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "NICK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PERMISSIONS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "TICKET",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TICKET",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TICKET",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "CATEGORY",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CATEGORY",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CATEGORY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "OPEN_LIMIT",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "OPEN_LIMIT",
+      "max_quantity": 30
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "OPEN_LIMIT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "TICKET_DAYS",
+      "max_quantity": 7
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TICKET_DAYS",
+      "max_quantity": 90
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TICKET_DAYS",
+      "max_quantity": 365
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "TRANSCRIPT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TRANSCRIPT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TRANSCRIPT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "CLAIM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CLAIM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CLAIM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TRANSFER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TRANSFER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "RATING",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "RATING",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TICKET_FORM",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TICKET_FORM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "HOURS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "HOURS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "AGENTS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "AGENTS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "DESK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SLA",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "VOICE_XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "VOICE_XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "PERIOD_RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PERIOD_RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "LEVEL_CARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "LEVEL_CARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "LEVEL_CARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "LEVEL_ROLE",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "LEVEL_ROLE",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "LEVEL_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "MULTIPLIER",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "MULTIPLIER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "DOUBLE_XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "DOUBLE_XP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SEASON",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "REP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "REP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "REP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ACHIEVEMENT",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ACHIEVEMENT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WEB_RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WEB_RANK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "GAME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "GAME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "GAME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TOURNAMENT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TOURNAMENT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "WALLET",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WALLET",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WALLET",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "DAILY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "DAILY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "DAILY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "PAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "PAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "STORE",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "STORE",
+      "max_quantity": 30
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "STORE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "INVENTORY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "INVENTORY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "INVENTORY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CURRENCY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CURRENCY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BUY_ROLE",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BUY_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ACTIVITY_REWARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ACTIVITY_REWARD",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "MISSION",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "MISSION",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "QUEST",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ECON_ADMIN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ECON_ADMIN",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "GIVEAWAY",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "GIVEAWAY",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "GIVEAWAY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "WINNERS",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "WINNERS",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WINNERS",
+      "max_quantity": 100
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "REQUIRED_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "REQUIRED_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BONUS_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BONUS_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "SCHEDULE_DRAW",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SCHEDULE_DRAW",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "POLL",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "POLL",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "POLL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "SCHEDULE_POLL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SCHEDULE_POLL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "SUGGEST",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "SUGGEST",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SUGGEST",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "APPROVAL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "APPROVAL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PARTICIPATION",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "COMMAND",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "COMMAND",
+      "max_quantity": 30
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "COMMAND",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "REPLY",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "REPLY",
+      "max_quantity": 30
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "REPLY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "SCHEDULE",
+      "max_quantity": 2
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "SCHEDULE",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "SCHEDULE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "REPEAT",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "REPEAT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "EMBED",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "EMBED",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "EMBED",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BRANDLESS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BRANDLESS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CONDITION",
+      "max_quantity": 10
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CONDITION",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "WEBHOOK",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "API",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "USER_INFO",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "USER_INFO",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "USER_INFO",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "CALC",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "CALC",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "CALC",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "REMINDER",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "REMINDER",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "REMINDER",
+      "max_quantity": 50
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "TIME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TIME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TIME",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "STATUS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "STATUS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "STATUS",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "YOUTUBE",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "YOUTUBE",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "YOUTUBE",
+      "max_quantity": 20
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "TWITCH",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TWITCH",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TWITCH",
+      "max_quantity": 20
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "RSS",
+      "max_quantity": 5
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "RSS",
+      "max_quantity": 20
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "NOTICE_BODY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "NOTICE_BODY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "NOTICE_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "NOTICE_ROLE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "NOTICE_FILTER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "GROWTH",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "GROWTH",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "GROWTH",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "MESSAGES",
+      "max_quantity": 7
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "MESSAGES",
+      "max_quantity": 90
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "MESSAGES",
+      "max_quantity": 365
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "VOICE",
+      "max_quantity": 90
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "VOICE",
+      "max_quantity": 365
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "PEAK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PEAK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "MONTHLY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "MONTHLY",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PDF",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "BACKUP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "BACKUP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "BACKUP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "AUTO_BACKUP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "AUTO_BACKUP",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TEMPLATE",
+      "max_quantity": 3
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TEMPLATE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "REPEAT_SPAM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "REPEAT_SPAM",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ROLE_FILTER",
+      "max_quantity": 15
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ROLE_FILTER",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "RAID_LOCK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "RAID_LOCK",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "RAID_WINDOW",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "VERIFY_AGE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "VERIFY_AGE",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "VERIFY_TEXT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "TRANSCRIPT_DETAIL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "TRANSCRIPT_DETAIL",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "AGENT_TIMES",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "ECON_REPORT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "ECON_REPORT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "ECON_REPORT",
+      "max_quantity": null
+    },
+    {
+      "plan_id": "nimbo-free",
+      "feature_code": "PRIORITY",
+      "max_quantity": 1
+    },
+    {
+      "plan_id": "nimbo-plus",
+      "feature_code": "PRIORITY",
+      "max_quantity": 2
+    },
+    {
+      "plan_id": "nimbo-pro",
+      "feature_code": "PRIORITY",
+      "max_quantity": 3
     }
   ],
   "admin_roles": [

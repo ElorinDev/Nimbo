@@ -21,6 +21,12 @@ enum UserRole {
 }
 
 model Guild {
+  communitySets     CommunitySet[]
+  entries           MemberEntry[]
+  jobs              CommunityJob[]
+  birthdays         MemberBirthday[]
+  tickets           GuildTicket[]
+  metrics           CommunityMetric[]
   id                String                @id
   createdAt         DateTime              @default(now())
   commandSettings   GuildCommandSettings?
@@ -54,8 +60,8 @@ model User {
   removedAt        DateTime?            @map("removed_at")
   adminRoleId      String?              @map("admin_role_id")
   adminRole        AdminRole?           @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
-  supportRequests  SupportTicket[]       @relation("SupportClient")
-  supportAssigned  SupportTicket[]       @relation("SupportAssignee")
+  supportRequests  SupportTicket[]      @relation("SupportClient")
+  supportAssigned  SupportTicket[]      @relation("SupportAssignee")
   supportMessages  SupportMessage[]
 
   @@index([adminRoleId])
@@ -122,7 +128,8 @@ model GuildCommandSettings {
 }
 
 model Feature {
-  code        String        @id
+  rules       CommunityRule[]
+  code        String          @id
   name        String
   description String
   plans       PlanFeature[]
@@ -302,44 +309,46 @@ model AdminAccessRequest {
 }
 
 model AdminInvite {
-  tokenHash String             @id @map("token_hash")
-  requestId String             @unique @map("request_id")
-  expiresAt DateTime           @map("expires_at")
-  issuedAt  DateTime?          @map("issued_at")
-  usedAt    DateTime?          @map("used_at")
-  revokedAt DateTime?          @map("revoked_at")
-  adminRoleId String?          @map("admin_role_id")
-  adminRole AdminRole?         @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
-  request   AdminAccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  tokenHash   String             @id @map("token_hash")
+  requestId   String             @unique @map("request_id")
+  expiresAt   DateTime           @map("expires_at")
+  issuedAt    DateTime?          @map("issued_at")
+  usedAt      DateTime?          @map("used_at")
+  revokedAt   DateTime?          @map("revoked_at")
+  adminRoleId String?            @map("admin_role_id")
+  adminRole   AdminRole?         @relation(fields: [adminRoleId], references: [id], onDelete: Restrict)
+  request     AdminAccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([adminRoleId])
   @@map("admin_invites")
 }
 
 model AdminRole {
-  id String @id @default(cuid())
-  code String? @unique
-  name String @unique
+  id          String                @id @default(cuid())
+  code        String?               @unique
+  name        String                @unique
   description String
-  active Boolean @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
+  active      Boolean               @default(true)
+  createdAt   DateTime              @default(now()) @map("created_at")
   permissions AdminRolePermission[]
-  users User[]
-  invites AdminInvite[]
+  users       User[]
+  invites     AdminInvite[]
 
   @@map("admin_roles")
 }
+
 model AdminPermission {
-  code String @id
+  code  String                @id
   roles AdminRolePermission[]
 
   @@map("admin_permissions")
 }
+
 model AdminRolePermission {
-  roleId String @map("role_id")
-  permissionCode String @map("permission_code")
-  role AdminRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission AdminPermission @relation(fields: [permissionCode], references: [code], onDelete: Restrict)
+  roleId         String          @map("role_id")
+  permissionCode String          @map("permission_code")
+  role           AdminRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission     AdminPermission @relation(fields: [permissionCode], references: [code], onDelete: Restrict)
 
   @@id([roleId, permissionCode])
   @@index([permissionCode])
@@ -380,22 +389,22 @@ model SupportStatus {
 }
 
 model SupportTicket {
-  id           Int             @id @default(autoincrement())
-  clientId     String          @map("client_id")
-  guildId      String?         @map("guild_id")
-  assigneeId   String?         @map("assignee_id")
-  categoryCode String          @map("category_code")
-  statusCode   String          @default("OPEN") @map("status_code")
+  id           Int              @id @default(autoincrement())
+  clientId     String           @map("client_id")
+  guildId      String?          @map("guild_id")
+  assigneeId   String?          @map("assignee_id")
+  categoryCode String           @map("category_code")
+  statusCode   String           @default("OPEN") @map("status_code")
   subject      String
-  version      Int             @default(1)
-  createdAt    DateTime        @default(now()) @map("created_at")
-  updatedAt    DateTime        @updatedAt @map("updated_at")
-  resolvedAt   DateTime?       @map("resolved_at")
-  client       User            @relation("SupportClient", fields: [clientId], references: [id], onDelete: Restrict)
-  guild        Guild?          @relation(fields: [guildId], references: [id], onDelete: SetNull)
-  assignee     User?           @relation("SupportAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  category     SupportCategory @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
-  status       SupportStatus   @relation(fields: [statusCode], references: [code], onDelete: Restrict)
+  version      Int              @default(1)
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  resolvedAt   DateTime?        @map("resolved_at")
+  client       User             @relation("SupportClient", fields: [clientId], references: [id], onDelete: Restrict)
+  guild        Guild?           @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  assignee     User?            @relation("SupportAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  category     SupportCategory  @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  status       SupportStatus    @relation(fields: [statusCode], references: [code], onDelete: Restrict)
   messages     SupportMessage[]
 
   @@index([clientId, updatedAt])
@@ -424,4 +433,161 @@ model SupportMessage {
   @@index([ticketId, id])
   @@index([authorId])
   @@map("support_messages")
+}
+
+model CommunitySet {
+  id        String          @id @default(cuid())
+  guildId   String          @map("guild_id")
+  name      String
+  kind      String
+  createdAt DateTime        @default(now()) @map("created_at")
+  guild     Guild           @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  rules     CommunityRule[]
+
+  @@unique([guildId, kind, name])
+  @@map("community_sets")
+}
+
+model CommunityRule {
+  id          String          @id @default(cuid())
+  setId       String          @map("set_id")
+  featureCode String          @map("feature_code")
+  label       String?
+  body        String?
+  trigger     String?
+  channelId   String?         @map("channel_id")
+  roleId      String?         @map("role_id")
+  value       Int?
+  reward      Int?
+  interval    Int?
+  startsAt    DateTime?       @map("starts_at")
+  endsAt      DateTime?       @map("ends_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  removedAt   DateTime?       @map("removed_at")
+  set         CommunitySet    @relation(fields: [setId], references: [id], onDelete: Cascade)
+  feature     Feature         @relation(fields: [featureCode], references: [code], onDelete: Restrict)
+  runtime     RuleRuntime?
+  votes       CommunityVote[]
+  winners     DrawWinner[]
+  purchases   MemberEntry[]
+
+  @@index([setId, featureCode])
+  @@index([featureCode])
+  @@map("community_rules")
+}
+
+model RuleRuntime {
+  ruleId     String        @id @map("rule_id")
+  messageId  String?       @map("message_id")
+  cursor     String?
+  nextAt     DateTime?     @map("next_at")
+  status     String
+  secretHash String?       @unique @map("secret_hash")
+  rule       CommunityRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@map("rule_runtime")
+}
+
+model CommunityVote {
+  ruleId    String        @map("rule_id")
+  discordId String        @map("discord_id")
+  choice    Int
+  rule      CommunityRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, discordId])
+  @@map("community_votes")
+}
+
+model DrawWinner {
+  ruleId    String        @map("rule_id")
+  discordId String        @map("discord_id")
+  rule      CommunityRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, discordId])
+  @@map("draw_winners")
+}
+
+model MemberEntry {
+  productId String?        @map("product_id")
+  product   CommunityRule? @relation(fields: [productId], references: [id], onDelete: Restrict)
+  id        String         @id @default(cuid())
+  guildId   String         @map("guild_id")
+  discordId String         @map("discord_id")
+  kind      String
+  amount    Int
+  detail    String?
+  actorId   String?        @map("actor_id")
+  reference String?        @unique
+  createdAt DateTime       @default(now()) @map("created_at")
+  guild     Guild          @relation(fields: [guildId], references: [id], onDelete: Restrict)
+
+  @@index([productId])
+  @@index([guildId, kind, createdAt])
+  @@index([guildId, discordId, kind])
+  @@map("member_entries")
+}
+
+model CommunityJob {
+  id        String   @id @default(cuid())
+  guildId   String   @map("guild_id")
+  discordId String   @map("discord_id")
+  kind      String
+  body      String
+  dueAt     DateTime @map("due_at")
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+
+  @@index([guildId, dueAt])
+  @@map("community_jobs")
+}
+
+model MemberBirthday {
+  guildId   String @map("guild_id")
+  discordId String @map("discord_id")
+  day       Int
+  month     Int
+  guild     Guild  @relation(fields: [guildId], references: [id], onDelete: Restrict)
+
+  @@id([guildId, discordId])
+  @@map("member_birthdays")
+}
+
+model GuildTicket {
+  id         String               @id @default(cuid())
+  guildId    String               @map("guild_id")
+  discordId  String               @map("discord_id")
+  threadId   String?              @unique @map("thread_id")
+  category   String
+  assigneeId String?              @map("assignee_id")
+  createdAt  DateTime             @default(now()) @map("created_at")
+  closedAt   DateTime?            @map("closed_at")
+  alertedAt  DateTime?            @map("alerted_at")
+  rating     Int?
+  guild      Guild                @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  messages   GuildTicketMessage[]
+
+  @@index([guildId, closedAt])
+  @@map("guild_tickets")
+}
+
+model GuildTicketMessage {
+  id        String      @id
+  ticketId  String      @map("ticket_id")
+  discordId String      @map("discord_id")
+  body      String
+  createdAt DateTime    @default(now()) @map("created_at")
+  ticket    GuildTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("guild_ticket_messages")
+}
+
+model CommunityMetric {
+  guildId  String   @map("guild_id")
+  hour     DateTime
+  kind     String
+  quantity Int
+  guild    Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+
+  @@id([guildId, hour, kind])
+  @@map("community_metrics")
 }

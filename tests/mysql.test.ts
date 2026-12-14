@@ -4,6 +4,8 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
+import { createRule, config } from "../src/community/config.js";
+import { record, total } from "../src/community/ledger.js";
 import { createDatabase } from "../src/database.js";
 import { databaseUrl } from "../src/config.js";
 import {
@@ -398,6 +400,11 @@ test(
       assert.equal(suspended.status, 401);
       const denied = await fetch(origin + "/api/overview");
       assert.equal(denied.status, 401);
+      const guildIdForRules = "555555555555555555";
+      await target.guild.create({ data: { id: guildIdForRules } });
+      await target.$transaction(tx => createRule(tx, guildIdForRules, { featureCode: "WALLET" }), { isolationLevel: "Serializable" });
+      assert.ok((await config(target, guildIdForRules)).has("WALLET"));
+      await record(target, guildIdForRules, "member", "COIN", 123, "Teste de transação");
       // MySQL update snapshots restore both the original schema and migration history.
       const persistence = mysqlDatabase(mysqlUrl!);
       const snapshot = join(home, "database.mysql.json");
@@ -413,6 +420,8 @@ test(
       );
       await persistence.restore(home, snapshot);
       await persistence.assertPreserved("", expected);
+      assert.equal(await total(target, guildIdForRules, "member", "COIN"), 123);
+      assert.ok((await config(target, guildIdForRules)).has("WALLET"));
       // Exercise the production controller with a failed DDL migration and API/lifecycle doubles.
       const controllerHome = mkdtempSync(
         resolve("work/mysql-controller-test-"),

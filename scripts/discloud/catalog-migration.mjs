@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
-// Only when upgrading a pre-0.11 snapshot, project out the exact seed rows
-// of this migration. All original columns, row counts and hashes still match.
+// Project only the exact catalog rows added after the snapshot's schema.
+const communityCode = (code) =>
+  !["CUSTOM_PREFIX", "ACTIVITY_EXPORT", "ACTIVITY_CSV"].includes(code);
 const additions = {
   features: (row) => row.code === "ACTIVITY_CSV",
   plans: (row) => ["nimbo-plus", "nimbo-pro"].includes(row.id),
@@ -12,19 +13,31 @@ const additions = {
 export function previousCatalog(expected, table) {
   if (
     !expected?.plan_prices ||
-    expected.plan_prices.columns.includes("is_current") ||
+    expected.community_sets ||
     !Object.hasOwn(additions, table)
   )
     return null;
-  const seed = JSON.parse(
+  const old = !expected.plan_prices.columns.includes("is_current");
+  const catalog = JSON.parse(
     readFileSync(
       new URL("../../prisma/mysql/initial-catalog.json", import.meta.url),
       "utf8",
     ),
-  )[table].filter(additions[table]);
+  )[table];
+  const community = (row) =>
+    (table === "features" && communityCode(row.code)) ||
+    (table === "plan_features" && communityCode(row.feature_code));
+  const previous = old
+    ? catalog.filter((row) => !community(row) && additions[table](row))
+    : [];
+  const added = catalog.filter(community);
   return (rows) => {
     if (rows.length === expected[table].count) return rows;
-    const pending = [...seed];
+    const count = rows.length - expected[table].count;
+    const pending =
+      count === previous.length ? [...previous] : [...previous, ...added];
+    if (pending.length !== count)
+      throw new Error("Quantidade de registros do catálogo divergente.");
     const original = rows.filter((row) => {
       const i = pending.findIndex((entry) =>
         Object.entries(entry).every(([key, value]) =>

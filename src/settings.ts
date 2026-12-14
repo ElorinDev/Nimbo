@@ -34,7 +34,7 @@ export function isPrefixHelp(content: string, settings: Settings): boolean {
 }
 
 export class SettingsRepository {
-  constructor(private readonly database: PrismaClient) {}
+  constructor(readonly database: PrismaClient) {}
 
   async getForExecution(guildId: string): Promise<Settings> {
     return (await this.getHelpData(guildId)).settings;
