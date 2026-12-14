@@ -36,6 +36,31 @@ import {
 import Sqlite from "better-sqlite3";
 import { mysqlDatabase } from "../scripts/discloud/mysql-database.mjs";
 
+test("transferência distingue preços históricos nulos de alterações no catálogo de destino", async () => {
+  mkdirSync("work", { recursive: true });
+  const root = mkdtempSync(resolve("work/catalog-transfer-"));
+  const urls = ["source", "target"].map(name => databaseUrl(`file:${join(root, name + ".db")}`));
+  for (const url of urls)
+    execFileSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], {
+      env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+  const source = createDatabase(urls[0]!);
+  const target = createDatabase(urls[1]!);
+  try {
+    const initial = imageDigest(await readImage(source));
+    assert.equal((await transferDatabase(source, target)).sha256, initial);
+    await target.planPrice.update({
+      where: { id: "nimbo-premium-test-price" }, data: { current: false },
+    });
+    const changed = imageDigest(await readImage(target));
+    assert.notEqual(changed, initial);
+    await assert.rejects(transferDatabase(source, target), /Destino contém/);
+    assert.equal(imageDigest(await readImage(target)), changed);
+  } finally {
+    await Promise.all([source.$disconnect(), target.$disconnect()]);
+  }
+});
+
 const mysqlUrl = process.env.NIMBO_TEST_MYSQL_URL;
 test(
   "MySQL preserva todas as tabelas, acesso, falha transacional e rollback para SQLite",
