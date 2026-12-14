@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   mkdtempSync,
+  cpSync,
+  renameSync,
+  readlinkSync,
+  symlinkSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -607,4 +611,59 @@ test("adaptador preserva VLAN e hostname nas atualizacoes MySQL", () => {
   const config = readFileSync(join(target,"discloud.config"),"utf8");
   assert.match(config,/^VLAN=true$/m);
   assert.match(config,/^HOSTNAME=nimbo_mysql_qa$/m);
+});
+
+function overlayFixture(){
+ const root=directory(), id=randomUUID(), stage=runtimeDirectory(root,id);
+ packageFixture(root,"0.11.0");
+ const current=join(root,"node_modules"), next=join(stage,"node_modules");
+ for(const [folder,label] of [[current,"0.11.0"],[next,"0.12.1"]]){
+ mkdirSync(join(folder,".bin"),{recursive:true});
+ writeFileSync(join(folder,"module.js"),label,{mode:0o755});
+ if(process.platform!=="win32")symlinkSync("../module.js",join(folder,".bin","tool"));
+ }
+ const state={id,runtime:{changed:true},previousVersion:"v0.11.0",release:{tag:"v0.12.1"}};
+ return {root,stage,current,next,state,previous:join(stage,"previous-node_modules")};
+}
+function refusedMove(){throw Object.assign(new Error("OverlayFS"),{code:"EXDEV"})}
+test("OverlayFS ativa as novas dependências e restaura arquivos e links do npm após reinício",()=>{
+ const f=overlayFixture();
+ activateDependencies(f.root,f.state,{move:refusedMove});
+ assert.equal(readFileSync(join(f.current,"module.js"),"utf8"),"0.12.1");
+ assert.equal(readFileSync(join(f.previous,"module.js"),"utf8"),"0.11.0");
+ repairDependencies(f.root);
+ assert.equal(readFileSync(join(f.current,"module.js"),"utf8"),"0.11.0");
+ if(process.platform!=="win32")assert.equal(readlinkSync(join(f.current,".bin","tool")),"../module.js");
+});
+test("OverlayFS descarta como fonte de recuperação uma cópia parcial ou corrompida",()=>{
+ for(const interrupt of [true,false]){
+ const f=overlayFixture();
+ assert.throws(()=>activateDependencies(f.root,f.state,{move:refusedMove,copy:(src,dst,opts)=>{
+ cpSync(src,dst,opts);writeFileSync(join(dst,"module.js"),"incorreto");
+ if(interrupt)throw Object.assign(new Error("Sem espaço"),{code:"ENOSPC"});
+ }}),interrupt?/Sem espaço/:/divergente/);
+ assert.ok(!existsSync(f.previous));
+ repairDependencies(f.root);
+ assert.equal(readFileSync(join(f.current,"module.js"),"utf8"),"0.11.0");
+ }
+});
+test("OverlayFS recupera uma interrupção com pasta antiga parcialmente retirada",()=>{
+ const f=overlayFixture();
+ activateDependencies(f.root,f.state,{move:refusedMove});
+ renameSync(f.current,f.next);
+ mkdirSync(f.current);writeFileSync(join(f.current,"parcial"),"x");
+ restoreDependencies(f.root,f.state,refusedMove);
+ assert.equal(readFileSync(join(f.current,"module.js"),"utf8"),"0.11.0");
+ assert.ok(!existsSync(join(f.current,"parcial")));
+});
+test("falha na troca de dependências preserva o backup e informa a etapa sem divulgar caminhos",async()=>{
+ const f=controllerFixture({prepareRuntime:async()=>({changed:true}),activateRuntime:()=>{throw Object.assign(new Error("detalhe interno"),{code:"EXDEV"})}});
+ await f.controller.deploy(f.state);
+ const saved=readJob(f.home,f.state.id);
+ assert.ok(saved.backupCompleted);
+ assert.equal(saved.phase,"FAILED");
+ assert.match(saved.message,/dependências.*EXDEV/);
+ assert.doesNotMatch(saved.message,/Backup não concluído|detalhe interno/);
+ assert.deepEqual(f.events,["stop","start","verify","activate"]);
+ assertPreserved(join(f.home,"data/nimbo.db"),saved.fingerprint);
 });
