@@ -698,6 +698,48 @@
         "relationToFields": [],
         "relationFromFields": [],
         "kind": "object"
+      },
+      {
+        "name": "blockedCommands",
+        "type": "PlanCommandBlock",
+        "dbName": "blockedCommands",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "object"
+      }
+    ]
+  },
+  {
+    "name": "PlanCommandBlock",
+    "dbName": "plan_command_blocks",
+    "fields": [
+      {
+        "name": "planId",
+        "type": "String",
+        "dbName": "plan_id",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "command",
+        "type": "String",
+        "dbName": "command",
+        "relationToFields": [],
+        "relationFromFields": [],
+        "kind": "scalar"
+      },
+      {
+        "name": "plan",
+        "type": "Plan",
+        "dbName": "plan",
+        "relationToFields": [
+          "id"
+        ],
+        "relationFromFields": [
+          "planId"
+        ],
+        "kind": "object"
       }
     ]
   },

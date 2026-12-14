@@ -3,6 +3,7 @@ import type {
   GuildCommandSettings,
 } from "./generated/prisma/client.js";
 import type { CommandMode } from "./generated/prisma/enums.js";
+import { commandCatalog, missingFeatures } from "./command-catalog.js";
 import { guildEntitlement } from "./billing/entitlements.js";
 import { HttpError } from "./portal/auth.js";
 import { isValidPrefix, prefixValidationMessage } from "./prefix.js";
@@ -37,13 +38,28 @@ export class SettingsRepository {
   constructor(readonly database: PrismaClient) {}
 
   async getForExecution(guildId: string): Promise<Settings> {
-    return (await this.getHelpData(guildId)).settings;
+    const settings = await this.get(guildId);
+    if (settings.mode === "SLASH") return settings;
+    const plan = await guildEntitlement(this.database, guildId);
+    return plan.features.includes("CUSTOM_PREFIX")
+      ? settings
+      : { ...settings, mode: "SLASH" as const };
   }
 
   async getHelpData(guildId: string) {
     const settings = await this.get(guildId);
     const entitlement = await guildEntitlement(this.database, guildId);
+    const blocked = await this.database.planCommandBlock.findMany({
+      where: { planId: entitlement.planId },
+    });
     return {
+      commands: commandCatalog
+        .filter(
+          (spec) =>
+            !missingFeatures(spec, entitlement.features).length &&
+            !blocked.some((row) => row.command === spec[0]),
+        )
+        .map(([name]) => name),
       settings: entitlement.features.includes("CUSTOM_PREFIX")
         ? settings
         : { ...settings, mode: "SLASH" as const },

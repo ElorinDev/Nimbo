@@ -169,7 +169,7 @@ export function authorizeAdmin(request: Request, access: AdminAccess) {
       require("CLIENTS_EDIT");
     return;
   }
-  if (path === "/billing" && method === "GET") {
+  if (["/billing", "/billing/commands"].includes(path) && method === "GET") {
     require("BILLING_VIEW");
     return;
   }
@@ -178,6 +178,11 @@ export function authorizeAdmin(request: Request, access: AdminAccess) {
     /^\/guilds\/[^/]+\/premium-recovery$/u.test(path)
   ) {
     require("PREMIUM_RECOVER");
+    return;
+  }
+  if (/^\/billing\/plans\/[^/]+\/commands$/u.test(path) && method === "PATCH") {
+    require("BILLING_VIEW");
+    require("PLANS_EDIT");
     return;
   }
   if (path === "/billing/plans" && method === "POST") {

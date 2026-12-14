@@ -1,3 +1,5 @@
+import { syncCommands } from "./commands.js";
+import { directInteraction } from "./community/direct.js";
 import { CommunityRuntime } from "./community/runtime.js";
 import type { CommunityPort } from "./community/routes.js";
 import { ActivityType, Client, Events, GatewayIntentBits } from "discord.js";
@@ -76,6 +78,21 @@ export class NimboBot implements PortalBot {
     );
     this.runtime.start();
     client.once(Events.ClientReady, (ready) => {
+      if (!this.stopping && ready.application.id === config.applicationId)
+        this.track(
+          syncCommands(ready.rest, config.applicationId, config.guildId)
+            .then(({ total, changed }) =>
+              console.info("[Nimbo] Comandos sincronizados.", {
+                total,
+                changed,
+              }),
+            )
+            .catch(() =>
+              console.error(
+                "[Nimbo] Registro de comandos pendente. Confira a aplicação e o escopo do Discord.",
+              ),
+            ),
+        );
       console.info(
         `[Nimbo] ${ready.user.tag} conectado a ${ready.guilds.cache.size} servidor(es).`,
       );
@@ -98,6 +115,9 @@ export class NimboBot implements PortalBot {
     });
     client.on(Events.InteractionCreate, (interaction) => {
       if (this.stopping) return;
+      this.track(
+        directInteraction(interaction, this.repository, this.prefixEnabled),
+      );
       this.track(
         handleInteraction(
           interaction,

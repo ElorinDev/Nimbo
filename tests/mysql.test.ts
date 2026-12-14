@@ -41,18 +41,26 @@ import { mysqlDatabase } from "../scripts/discloud/mysql-database.mjs";
 test("transferência distingue preços históricos nulos de alterações no catálogo de destino", async () => {
   mkdirSync("work", { recursive: true });
   const root = mkdtempSync(resolve("work/catalog-transfer-"));
-  const urls = ["source", "target"].map(name => databaseUrl(`file:${join(root, name + ".db")}`));
+  const urls = ["source", "target"].map((name) =>
+    databaseUrl(`file:${join(root, name + ".db")}`),
+  );
   for (const url of urls)
-    execFileSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], {
-      env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
-    });
+    execFileSync(
+      process.execPath,
+      ["node_modules/prisma/build/index.js", "migrate", "deploy"],
+      {
+        env: { ...process.env, DATABASE_URL: url },
+        stdio: "pipe",
+      },
+    );
   const source = createDatabase(urls[0]!);
   const target = createDatabase(urls[1]!);
   try {
     const initial = imageDigest(await readImage(source));
     assert.equal((await transferDatabase(source, target)).sha256, initial);
     await target.planPrice.update({
-      where: { id: "nimbo-premium-test-price" }, data: { current: false },
+      where: { id: "nimbo-premium-test-price" },
+      data: { current: false },
     });
     const changed = imageDigest(await readImage(target));
     assert.notEqual(changed, initial);
@@ -174,6 +182,7 @@ test(
               (data[name] =
                 values[relation.type]![relation.relationToFields[index]]),
           );
+        if (model.name === "PlanCommandBlock") data.command = "saldo";
         if (model.name === "User")
           Object.assign(data, {
             name: "Administrador fictício",
@@ -276,6 +285,30 @@ test(
         headers: { Cookie: cookie },
       });
       assert.equal(access.status, 200);
+      const commandList = await fetch(origin + "/api/admin/billing/commands", {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(commandList.status, 200);
+      const freeCommands = (await commandList.json()).find(
+        (p: any) => p.code === "FREE",
+      );
+      const savedCommands = await fetch(
+        origin + "/api/admin/billing/plans/nimbo-free/commands",
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            Origin: origin,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            revision: freeCommands.revision,
+            blocked: ["ban", "daily"],
+          }),
+        },
+      );
+      assert.equal(savedCommands.status, 200);
+      assert.deepEqual((await savedCommands.json()).blocked, ["ban", "daily"]);
       // Exercise the same versioning and limit update against both MySQL versions.
       const planResponse = await fetch(origin + "/api/admin/billing", {
         headers: { Cookie: cookie },
@@ -402,9 +435,19 @@ test(
       assert.equal(denied.status, 401);
       const guildIdForRules = "555555555555555555";
       await target.guild.create({ data: { id: guildIdForRules } });
-      await target.$transaction(tx => createRule(tx, guildIdForRules, { featureCode: "WALLET" }), { isolationLevel: "Serializable" });
+      await target.$transaction(
+        (tx) => createRule(tx, guildIdForRules, { featureCode: "WALLET" }),
+        { isolationLevel: "Serializable" },
+      );
       assert.ok((await config(target, guildIdForRules)).has("WALLET"));
-      await record(target, guildIdForRules, "member", "COIN", 123, "Teste de transação");
+      await record(
+        target,
+        guildIdForRules,
+        "member",
+        "COIN",
+        123,
+        "Teste de transação",
+      );
       // MySQL update snapshots restore both the original schema and migration history.
       const persistence = mysqlDatabase(mysqlUrl!);
       const snapshot = join(home, "database.mysql.json");
@@ -418,7 +461,14 @@ test(
       await target.$executeRawUnsafe(
         "ALTER TABLE users ADD COLUMN failed_migration INT NULL",
       );
+      await target.planCommandBlock.deleteMany();
       await persistence.restore(home, snapshot);
+      assert.equal(
+        await target.planCommandBlock.count({
+          where: { planId: "nimbo-free" },
+        }),
+        2,
+      );
       await persistence.assertPreserved("", expected);
       assert.equal(await total(target, guildIdForRules, "member", "COIN"), 123);
       assert.ok((await config(target, guildIdForRules)).has("WALLET"));

@@ -921,6 +921,7 @@ test("permissões de consulta não autorizam mutações, rotas novas ou históri
   for (const [path, method] of [
     ["/admin/billing/plans", "POST"],
     ["/admin/billing/plans/unknown", "PATCH"],
+    ["/admin/billing/plans/nimbo-free/commands", "PATCH"],
     ["/admin/billing/subscriptions/unknown/cancel", "POST"],
     ["/admin/billing/subscriptions/unknown/sync", "POST"],
     ["/admin/updates/apply", "POST"],

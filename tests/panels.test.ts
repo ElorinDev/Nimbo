@@ -38,7 +38,7 @@ const context: PanelContext = {
   },
 };
 
-test("a aplicação registra somente ajuda, sem subcomandos", () => {
+test("ajuda permanece acessível sem subcomandos", () => {
   const command = helpCommand.toJSON();
   assert.equal(command.name, "ajuda");
   assert.equal(command.options?.length ?? 0, 0);

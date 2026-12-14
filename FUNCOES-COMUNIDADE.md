@@ -1,8 +1,26 @@
 # Funções da comunidade
 
+## Comandos por plano
+
+Em **Administração → Planos → Comandos**, selecione o plano, filtre as categorias e salve os comandos liberados. A consulta exige acesso à cobrança e a edição também exige permissão para editar planos. A configuração é independente para Free, Plus, Pro e outros planos cadastrados. O histórico registra cada alteração. A lista de sugestões do Discord é compartilhada no escopo do registro e pode mostrar comandos bloqueados. A central `/ajuda` lista os comandos liberados pelo plano e continua acessível.
+
+O bloqueio controla os atalhos de barra e prefixo. Para desligar o recurso também nos painéis e automações, use **Planos → Planos e cobrança → Configurar plano**. A liberação de um comando respeita as funções e limites do plano, a configuração da comunidade e as permissões do membro e do bot. Os painéis publicados continuam operando conforme as regras do servidor.
+
+| Categoria | Comandos | Uso |
+| --- | --- | --- |
+| Moderação | `/ban`, `/kick`, `/mute`, `/limpar` | Informe o membro e o motivo. Para silenciar, indique também a duração em minutos. A limpeza recebe o número de mensagens recentes. São exigidas a função ativa e a permissão nativa da ação. |
+| Economia | `/saldo`, `/daily`, `/loja`, `/comprar` | Ative a carteira e configure as recompensas ou os itens. A seleção em Comprar confirma a compra com moedas virtuais. |
+| Experiência | `/rank`, `/nivel`, `/ranking` | Posição pessoal, cartão de nível e dez líderes. Ative o ranking ou o cartão e configure o ganho de XP. |
+| Atendimento | `/ticket`, `/fechar`, `/assumir` | Abra o formulário no canal de atendimento. Encerre ou assuma no tópico do chamado. Assumir exige Gerenciar tópicos e a função correspondente. |
+| Participação | `/sorteio`, `/enquete` | Administradores podem criar um evento no canal de texto com título e duração de pelo menos dois minutos. O agendador publica os botões no próximo ciclo. |
+| Informações | `/servidor`, `/usuario`, `/avatar` | Exiba informações da comunidade ou de um membro. Sem indicar membro, consulte o próprio perfil. |
+| Administração | `/configurar`, `/backup`, `/restaurar` | Gerenciar servidor abre a configuração. Administrador permite salvar e restaurar regras da comunidade, com seleção e confirmação da cópia. O banco da instalação é independente. |
+
+No modo de prefixo, o botão do convite vale por dois minutos e somente o autor pode usá-lo. A mensagem digitada pelo usuário fica no canal. Prefira a barra para motivos sensíveis. Exemplos com prefixo `!` incluem `!saldo`, `!mute @membro 5 motivo`, `!enquete 60 Vamos jogar?` e `!sorteio 60 1 Prêmio`. Os números do sorteio representam minutos e ganhadores. Um comando personalizado anterior com o mesmo nome mantém prioridade quando a mensagem corresponde exatamente ao gatilho. Novos cadastros devem usar nomes livres.
+
 ## Configurar um servidor
 
-1. A equipe com permissão para editar planos define os recursos e cotas em **Administração → Planos e cobrança → Configurar plano**. Pesquise pelo nome ou escolha uma categoria. O valor zero indica quantidade ilimitada apenas nos campos que explicam essa opção. Para bloquear uma função, desmarque-a. As cotas pertencem ao servidor, exceto quando a unidade indica membro, ação, arquivo ou evento.
+1. A equipe com permissão para editar planos define os recursos e cotas em **Administração → Planos → Planos e cobrança → Configurar plano**. Pesquise pelo nome ou escolha uma categoria. O valor zero indica quantidade ilimitada apenas nos campos que explicam essa opção. Para bloquear uma função, desmarque-a. As cotas pertencem ao servidor, exceto quando a unidade indica membro, ação, arquivo ou evento.
 2. O administrador do servidor entra pelo Discord em **Clientes → Configurações → Funções da comunidade → Gerenciar**. Selecione uma categoria e uma função. Confira a prévia e adicione a regra. Para trocar uma regra, desative a anterior e cadastre a nova. O portal registra as alterações em Atividades. A permissão de administração global do Nimbo não substitui o acesso ao servidor.
 3. No Discord, abra `/ajuda` e clique em **Funções da comunidade**. A central privada mostra ações permitidas. Painéis de cargos, verificação, tickets, enquetes e sorteios usam botões no canal configurado. Mensagens publicadas anteriormente podem permanecer no canal depois da desativação. O bot verifica novamente o painel e o plano ao receber uma interação.
 4. Configure os recursos principais antes dos complementos. Exemplos incluem boas-vindas para o cartão, verificação para a frase de aceite, proteção contra raids para a pausa, XP para os níveis, moeda virtual para a loja e tickets para formulários. Para o formulário, use o mesmo nome da categoria. A prioridade do suporte identifica os chamados do portal associados a um servidor e não constitui garantia de prazo.

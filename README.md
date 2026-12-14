@@ -26,7 +26,7 @@ Na página inicial, escolha **Administração** ou **Sou cliente**. Os acessos s
 - **Servidores clientes**, na administração, é uma consulta de planos e proprietários com filtro Free/Premium. A configuração de servidores fica na área do cliente e a API recusa alterações de configurações por contas administrativas.
 - **Recuperar Premium**, em Servidores clientes, permite ao Administrador, à Gerência e ao Suporte conferir uma assinatura quando o pagamento foi feito e o servidor continua Free. Selecione a assinatura, informe o motivo para o histórico e use **Verificar pagamento e ativar**. O Nimbo consulta novamente o Mercado Pago e aplica o período originalmente pago, com o plano e o preço contratados. Pagamentos sem aprovação, reembolsados, contestados, expirados ou de outro servidor não concedem Premium. Repetir a operação não cobra novamente nem prolonga a vigência. O histórico identifica responsável, servidor, assinatura, fatura e motivo; o motivo fica visível no histórico do servidor. A integração de pagamentos precisa estar configurada.
 - A permissão **Recuperar Premium de pagamentos confirmados** é separada da gestão financeira, tem **Consultar servidores clientes** como dependência e pode ser ajustada em Equipe → Cargos. A migração concede essa permissão aos três cargos padrão, sem liberar ao Suporte a gestão de planos, cobranças ou cancelamentos. As faturas existentes continuam sendo a origem do acesso Premium; não há um estado manual duplicado de pagamento ou plano.
-- **Configurações**, para clientes, permite escolher `/ajuda`, um prefixo personalizado ou ambos, conforme permissões e recursos do plano.
+- **Configurações**, para clientes, permite escolher barra, um prefixo personalizado ou ambos, conforme permissões e recursos do plano.
 - **Atividades** oferece histórico paginado, categoria, busca, período, responsável, servidor e data/hora. A visão recente do dashboard continua resumida; o histórico completo possui páginas de 25 eventos e respeita o escopo da conta e as permissões Discord atualizadas.
 - A seção administrativa segue a ordem **Clientes → Equipe → Atividades → Atendimento → Atualizações**. Em **Equipe**, é possível remover o acesso de outro administrador com confirmação. A remoção é lógica, revoga sessões, senha local e recuperações, e preserva o histórico. A própria conta e o último administrador ativo são protegidos, com validação transacional inclusive em solicitações simultâneas.
 - Em janelas com pouca altura, a barra lateral permite rolagem para manter todos os menus e **Minha conta** acessíveis. No celular, abra primeiro o botão **Abrir navegação**.
@@ -139,7 +139,7 @@ A migração da versão 0.12.0 adiciona o catálogo aos planos padrão Free, Plu
 
 ## Planos e cobrança por servidor
 
-Em **Administração → Planos e cobrança → Configurar plano**, quem tem permissão de edição define nome, descrição, funções, limites por recurso e disponibilidade para novas assinaturas. O Free permanece gratuito e disponível. O prefixo é opcional nos três planos. O comando /ajuda, a consulta do servidor e o portal continuam disponíveis para todos.
+Em **Administração → Planos → Planos e cobrança → Configurar plano**, quem tem permissão de edição define nome, descrição, funções, limites por recurso e disponibilidade para novas assinaturas. O Free permanece gratuito e disponível. O prefixo é opcional nos três planos. O comando /ajuda, a consulta do servidor e o portal continuam disponíveis para todos.
 
 | Plano | Mensal | Trimestral | Semestral | Anual | Exportação inicial por arquivo |
 |---|---:|---:|---:|---:|---|
@@ -179,7 +179,7 @@ No [Discord Developer Portal](https://discord.com/developers/applications), conf
 npm.cmd run commands:register
 ```
 
-O bot registra um único comando, `/ajuda`. A variável opcional `DISCORD_GUILD_ID` limita o registro ao servidor de desenvolvimento. Quando ela está vazia, o registro é global. Ao mudar do escopo de desenvolvimento para o global, remova o comando do escopo anterior para evitar duplicidade.
+Ao conectar, o bot sincroniza `/ajuda` e os [22 comandos por plano](FUNCOES-COMUNIDADE.md#comandos-por-plano). Ele preserva outros comandos da aplicação. A variável opcional `DISCORD_GUILD_ID` limita o registro ao servidor de desenvolvimento. Quando ela está vazia, o registro é global. Ao mudar do escopo de desenvolvimento para o global, remova o comando do escopo anterior para evitar duplicidade.
 
 Depois de entrar no portal, use **Adicionar servidor** para instalar o Nimbo no Discord. Os escopos são `bot` e `applications.commands`, com as permissões Ver canais, Enviar mensagens, Inserir links e Ler histórico de mensagens. Os servidores conectados aparecem no portal, que atualiza os dados a cada 15 segundos e também oferece o botão Atualizar.
 
@@ -189,7 +189,7 @@ No Discord, `/ajuda` abre uma central privada com as funções diretamente na pr
 
 ### Central de ajuda no Discord
 
-O bot mantém um único comando registrado, sem subcomandos. O menu oferece **Meu acesso**, **Servidor**, **Plano e recursos** e **Como usar**. **Configurar servidor** aparece para membros com **Gerenciar servidor** ou **Administrador** no Discord; esse acesso é independente da administração global do portal. As páginas explicam descrição, uso, permissão e disponibilidade por plano. Não são anunciados comandos de funções ainda não implementadas.
+A central lista os comandos do plano atual. O menu oferece **Meu acesso**, **Servidor**, **Plano e recursos** e **Como usar**. **Configurar servidor** aparece para membros com **Gerenciar servidor** ou **Administrador** no Discord; esse acesso é independente da administração global do portal. As páginas explicam descrição, uso, permissão e disponibilidade por plano. Não são anunciados comandos de funções ainda não implementadas.
 
 **Meu acesso** usa a identidade de quem executou o comando. Servidor, plano e recursos são consultados para a comunidade onde ocorreu a interação e são atualizados a cada navegação. A ajuda mostra a vigência Premium quando existe período pago, a disponibilidade real do prefixo e a inclusão da exportação de histórico no plano. A alteração de prefixo continua protegida pelo recurso do plano, inclusive em botões antigos.
 
@@ -197,7 +197,7 @@ A resposta por barra é privada. Chamadas por prefixo, como `@ajuda`, publicam s
 
 O botão **Abrir painel web** aponta somente para a área do cliente, usando a origem configurada em `PUBLIC_ORIGIN`. Credenciais, query e fragmento não são transportados para o link; endereços inválidos são omitidos. Quando o endereço é local, a ajuda informa que o painel deve ser aberto no computador que executa o Nimbo. A ajuda não consulta contatos ou observações privadas de clientes do portal.
 
-Para atualizar a descrição do comando no Discord ao instalar esta versão, execute `npm.cmd run commands:register` no escopo configurado. O nome permanece `/ajuda`.
+O registro automático ocorre ao conectar ao Discord. Se necessário, `npm.cmd run commands:register` repete a sincronização no escopo configurado. A mudança de comandos por plano é aplicada durante o uso e dispensa novo registro.
 
 ## Ambiente
 

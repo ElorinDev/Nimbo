@@ -1,6 +1,7 @@
 import {
   MessageFlags,
   PermissionFlagsBits as P,
+  type ChatInputCommandInteraction,
   type GuildMember,
   type ButtonInteraction,
   type StringSelectMenuInteraction,
@@ -103,14 +104,15 @@ const options = [
   "CLEAN",
   "TEMP_BAN",
 ];
-const canUse = (i: Click, c: Config, k: string) =>
+type Invocation = Click | ChatInputCommandInteraction<"cached">;
+export const canUse = (i: Invocation, c: Config, k: string) =>
   (!["INVENTORY", "PAY", "DAILY"].includes(k) || c.has("WALLET")) &&
   (k === "BUY" || k === "STORE"
     ? c.has("WALLET") && (c.has("STORE") || c.has("BUY_ROLE"))
     : c.has(k)) &&
   (!permissions[k] ||
     (moderator(i.member, c) && i.memberPermissions.has(permissions[k]!)));
-async function target(i: Click, id: string) {
+async function target(i: Invocation, id: string) {
   const member = snow.test(id) && (await currentMember(i.guild, id));
   must(
     member && !member.user.bot && member.id !== i.user.id,
@@ -119,7 +121,7 @@ async function target(i: Click, id: string) {
   return member;
 }
 async function moderate(
-  i: Click,
+  i: Invocation,
   db: PrismaClient,
   c: Config,
   code: string,
@@ -242,8 +244,8 @@ async function moderate(
       .catch(() => {});
   return "Ação registrada para " + member.displayName + ".";
 }
-async function run(
-  i: Click,
+export async function run(
+  i: Invocation,
   db: PrismaClient,
   c: Config,
   code: string,
@@ -787,6 +789,7 @@ export async function communityInteraction(i: Interaction, db: PrismaClient) {
   if (
     !i.inCachedGuild() ||
     !(i.isModalSubmit() || i.isStringSelectMenu() || i.isButton()) ||
+    i.customId.startsWith("community:direct:") ||
     !i.customId.startsWith("community:")
   )
     return;

@@ -1,3 +1,4 @@
+import { listCommandPlans, saveCommands } from "./commands.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Express, Response } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -105,6 +106,21 @@ export function registerWebhook(
 
 export function registerBillingRoutes(app: Express, billing: BillingService) {
   const database = billing.database;
+  app.get("/api/billing/commands", async (_request, response) => {
+    account(response, true);
+    response.json(await listCommandPlans(database));
+  });
+  app.patch("/api/billing/plans/:id/commands", async (request, response) => {
+    const user = account(response, true);
+    response.json(
+      await saveCommands(
+        database,
+        user.id,
+        String(request.params.id),
+        request.body,
+      ),
+    );
+  });
   app.get("/api/guilds/:id/premium-recovery", async (request, response) => {
     const user = account(response, true);
     response.json(

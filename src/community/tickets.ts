@@ -9,6 +9,7 @@ import {
   TextInputStyle,
   type ModalSubmitInteraction,
   type ButtonInteraction,
+  type ChatInputCommandInteraction,
   type StringSelectMenuInteraction,
 } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
@@ -22,6 +23,7 @@ import {
 } from "./discord.js";
 import { must, config, day, snow, type Config, type Rule } from "./config.js";
 type Click =
+  | ChatInputCommandInteraction<"cached">
   | ButtonInteraction<"cached">
   | StringSelectMenuInteraction<"cached">
   | ModalSubmitInteraction<"cached">;
@@ -74,7 +76,9 @@ export async function tickets(
   action: string,
   key: string,
   extra: string,
+  direct = false,
 ) {
+  const source = direct ? "direct:" : "";
   const guildId = i.guildId,
     discordId = i.user.id;
   const staff = has(i.member, P.ManageThreads) && moderator(i.member, c);
@@ -82,7 +86,7 @@ export async function tickets(
   if (["open", "categories", "category", "submit"].includes(action)) {
     must(panel && c.limit("OPEN_LIMIT"), "Painel indisponível.");
     must(panel.channelId === i.channelId, "Canal do painel inválido.", 403);
-    if (action === "open")
+    if (action === "open" && !direct)
       must(
         i.isButton() && panel.runtime?.messageId === i.message.id,
         "Painel de atendimento inválido.",
@@ -99,11 +103,10 @@ export async function tickets(
         "Página indisponível.",
       );
       const components: (
-        | ReturnType<typeof menu>
-        | ReturnType<typeof buttons>
+        ReturnType<typeof menu> | ReturnType<typeof buttons>
       )[] = [
         menu(
-          "category:" + key,
+          source + "category:" + key,
           "Escolha uma categoria",
           categories
             .slice(start, start + 25)
@@ -114,7 +117,8 @@ export async function tickets(
         components.push(
           buttons([
             [
-              "categories:" +
+              source +
+                "categories:" +
                 key +
                 ":" +
                 (start + 25 < categories.length ? page + 1 : 0),
@@ -138,7 +142,7 @@ export async function tickets(
         "Como podemos ajudar?";
       await i.showModal(
         modal(
-          "submit:" + key + ":" + (category?.id ?? "general"),
+          source + "submit:" + key + ":" + (category?.id ?? "general"),
           name,
           question,
           true,

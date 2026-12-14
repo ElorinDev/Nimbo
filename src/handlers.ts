@@ -64,6 +64,7 @@ function contextFor(
     prefixCommandsEnabled,
     settings: data.settings,
     entitlement: data.entitlement,
+    commands: data.commands ?? [],
     portalUrl: clientPortalUrl(
       process.env.PUBLIC_ORIGIN ??
         `http://localhost:${process.env.PORT ?? 3000}`,
@@ -71,7 +72,7 @@ function contextFor(
   };
 }
 
-async function loadContext(
+export async function loadContext(
   interaction: CachedInteraction,
   settings: SettingsRepository,
   prefixEnabled: boolean,
