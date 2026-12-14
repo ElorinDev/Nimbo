@@ -7,6 +7,7 @@ import type {
   PremiumRecoveryResult,
 } from "../portal/contracts.js";
 import { addMonths } from "./period.js";
+import { currentOffers, presentPlan } from "./catalog.js";
 import { guildEntitlement } from "./entitlements.js";
 import { GatewayError, safeCheckoutUrl } from "./gateway.js";
 import type {
@@ -46,6 +47,7 @@ export class BillingService {
     guildId: string,
     planId: string,
     expectedPriceId: string,
+    revision?: string,
   ) {
     await this.authorize(user, guildId);
     const payerEmail =
@@ -68,17 +70,15 @@ export class BillingService {
       async (tx) => {
         const plan = await tx.plan.findUnique({
           where: { id: planId },
-          include: {
-            prices: {
-              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-              take: 1,
-            },
-          },
+          include: currentOffers,
         });
-        const price = plan?.prices[0];
-        if (!plan?.active || plan.code === "FREE" || !price)
+        if (!plan?.active || plan.code === "FREE" || !plan.prices.length)
           throw new HttpError(400, "Escolha um plano premium disponível.");
-        if (price.id !== expectedPriceId)
+        const price = plan.prices.find((row) => row.id === expectedPriceId);
+        if (
+          !price ||
+          (revision !== undefined && presentPlan(plan).revision !== revision)
+        )
           throw new HttpError(
             409,
             "O preço mudou. Atualize a página e confira o novo valor antes de assinar.",

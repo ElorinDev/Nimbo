@@ -3,7 +3,14 @@ import type { Express, Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import type { User } from "../generated/prisma/client.js";
 import { HttpError, text } from "../portal/auth.js";
-import type { BillingOverview, BillingPlan } from "../portal/contracts.js";
+import {
+  currentOffers,
+  presentPlan,
+  readLimits,
+  readPrices,
+} from "./catalog.js";
+import { activityCsv } from "./export.js";
+import type { BillingOverview } from "../portal/contracts.js";
 import { BillingService } from "./service.js";
 import { verifyWebhook } from "./gateway.js";
 import { addMonths } from "./period.js";
@@ -145,13 +152,21 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
       ? {}
       : { OR: [{ guild: guildWhere }, { userId: user.id }] };
     const plans = await database.plan.findMany({
-      where: admin ? {} : { active: true },
-      include: {
-        features: true,
-        prices: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
-      },
-      orderBy: { createdAt: "asc" },
+      where: admin
+        ? {}
+        : {
+            active: true,
+            OR: [{ code: "FREE" }, { prices: { some: { current: true } } }],
+          },
+      include: currentOffers,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
+    const ranks = new Map([
+      ["FREE", 0],
+      ["PLUS", 1],
+      ["PRO", 2],
+    ]);
+    plans.sort((a, b) => (ranks.get(a.code) ?? 3) - (ranks.get(b.code) ?? 3));
     const subscriptions = await database.subscription.findMany({
       where: subscriptionWhere,
       include: { price: { include: { plan: true } }, user: true },
@@ -178,24 +193,18 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
     const result: BillingOverview = {
       ready: billing.gateway.ready,
       missing: admin ? billing.gateway.missing : [],
-      features: await database.feature.findMany({ orderBy: { code: "asc" } }),
-      plans: plans.map(
-        (plan): BillingPlan => ({
-          id: plan.id,
-          code: plan.code,
-          name: plan.name,
-          description: plan.description,
-          active: plan.active,
-          features: plan.features.map((row) => row.featureCode),
-          price: plan.prices[0]
-            ? {
-                id: plan.prices[0].id,
-                amountCents: plan.prices[0].amountCents,
-                everyMonths: plan.prices[0].everyMonths,
-              }
-            : null,
-        }),
+      features: (
+        await database.feature.findMany({ orderBy: { code: "asc" } })
+      ).map((feature) =>
+        feature.code === "ACTIVITY_EXPORT"
+          ? {
+              ...feature,
+              name: "Exportação em JSON",
+              description: "Baixar eventos do servidor em um arquivo JSON.",
+            }
+          : feature,
       ),
+      plans: plans.map(presentPlan),
       subscriptions: subscriptions.map((row) => ({
         id: row.id,
         guildId: row.guildId,
@@ -269,33 +278,20 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
         const old = id
           ? await tx.plan.findUnique({
               where: { id },
-              include: {
-                prices: {
-                  orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-                  take: 1,
-                },
-              },
+              include: currentOffers,
             })
           : null;
         if (id && !old) throw new HttpError(404, "Plano não encontrado.");
-        const free = old?.code === "FREE";
-        if (free && !body.active)
-          throw new HttpError(400, "O plano Free deve permanecer disponível.");
-        const amountCents = body.amountCents,
-          everyMonths = body.everyMonths;
-        if (
-          !free &&
-          (typeof amountCents !== "number" ||
-            !Number.isInteger(amountCents) ||
-            amountCents < 1 ||
-            amountCents > 1000000 ||
-            typeof everyMonths !== "number" ||
-            ![1, 3, 6, 12].includes(everyMonths))
-        )
+        const previous = old ? presentPlan(old) : undefined;
+        if (body.revision !== undefined && body.revision !== previous?.revision)
           throw new HttpError(
-            400,
-            "Informe um valor entre R$ 0,01 e R$ 10.000 e uma periodicidade válida.",
+            409,
+            "O plano mudou durante a edição. Feche e reabra para conferir.",
           );
+        if (old?.code === "FREE" && !active)
+          throw new HttpError(400, "O plano Free deve permanecer disponível.");
+        const prices = readPrices(body, previous);
+        const limits = readLimits(body.limits, features, previous);
         const plan = old
           ? await tx.plan.update({
               where: { id: old.id },
@@ -315,21 +311,23 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
             data: features.map((code) => ({
               planId: plan.id,
               featureCode: String(code),
+              maxQuantity: limits[code] ?? null,
             })),
           });
-        const current = old?.prices[0];
-        if (
-          !free &&
-          (!current ||
-            current.amountCents !== amountCents ||
-            current.everyMonths !== everyMonths)
-        )
+        // Nunca alterar o valor, o período ou o ID de uma versão contratada.
+        for (const offer of old?.prices ?? []) {
+          if (prices.get(offer.everyMonths) === offer.amountCents) {
+            prices.delete(offer.everyMonths);
+          } else {
+            await tx.planPrice.update({
+              where: { id: offer.id },
+              data: { current: null },
+            });
+          }
+        }
+        for (const [everyMonths, amountCents] of prices)
           await tx.planPrice.create({
-            data: {
-              planId: plan.id,
-              amountCents: amountCents as number,
-              everyMonths: everyMonths as number,
-            },
+            data: { planId: plan.id, everyMonths, amountCents, current: true },
           });
         await tx.auditEvent.create({
           data: {
@@ -373,6 +371,7 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
           text(request.body.guildId),
           text(request.body.planId),
           text(request.body.priceId),
+          request.body.revision,
         ),
       );
     },
@@ -399,11 +398,12 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
     const user = account(response),
       guildId = String(request.params.id);
     await billing.authorize(user, guildId);
-    if (
-      !(await guildEntitlement(database, guildId)).features.includes(
-        "ACTIVITY_EXPORT",
-      )
-    )
+    const format = request.query.format ?? "json";
+    if (format !== "json" && format !== "csv")
+      throw new HttpError(400, "Formato inválido.");
+    const code = format === "csv" ? "ACTIVITY_CSV" : "ACTIVITY_EXPORT";
+    const entitlement = await guildEntitlement(database, guildId);
+    if (!entitlement.features.includes(code))
       throw new HttpError(
         403,
         "A exportação de histórico está disponível nos planos que incluem este recurso.",
@@ -411,13 +411,18 @@ export function registerBillingRoutes(app: Express, billing: BillingService) {
     const events = await database.auditEvent.findMany({
       where: { guildId },
       orderBy: { createdAt: "desc" },
-      take: 1000,
+      take: entitlement.limits[code] ?? 1000,
       select: { action: true, detail: true, createdAt: true },
     });
     response.setHeader(
       "Content-Disposition",
-      `attachment; filename="nimbo-historico-${guildId.replace(/[^0-9]/gu, "")}.json"`,
+      `attachment; filename="nimbo-historico-${guildId.replace(/[^0-9]/gu, "")}.${format}"`,
     );
+    response.setHeader("Cache-Control", "no-store");
+    if (format === "csv") {
+      response.type("text/csv").send(activityCsv(events));
+      return;
+    }
     response.json({ guildId, exportedAt: new Date().toISOString(), events });
   });
 }

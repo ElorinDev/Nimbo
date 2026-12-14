@@ -249,6 +249,55 @@ test(
         headers: { Cookie: cookie },
       });
       assert.equal(access.status, 200);
+      // Exercise the same versioning and limit update against both MySQL versions.
+      const planResponse = await fetch(origin + "/api/admin/billing", {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(planResponse.status, 200);
+      const pro = (await planResponse.json()).plans.find(
+        (plan: any) => plan.code === "PRO",
+      );
+      assert.equal(pro.prices.length, 4);
+      const edited = await fetch(
+        origin + "/api/admin/billing/plans/nimbo-pro",
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            Origin: origin,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: pro.name,
+            description: pro.description,
+            features: pro.features,
+            active: true,
+            prices: [{ amountCents: 2090, everyMonths: 1 }, pro.prices[3]],
+            limits: { ACTIVITY_CSV: 123, ACTIVITY_EXPORT: 456 },
+            revision: pro.revision,
+          }),
+        },
+      );
+      assert.equal(edited.status, 200);
+      assert.equal(
+        await target.planPrice.count({
+          where: { planId: pro.id, current: true },
+        }),
+        2,
+      );
+      const previous = await target.planPrice.findUniqueOrThrow({
+        where: { id: "nimbo-pro-1" },
+      });
+      assert.equal(previous.current, null);
+      assert.equal(previous.amountCents, 1990);
+      assert.equal(
+        (
+          await target.planFeature.findFirstOrThrow({
+            where: { planId: pro.id, featureCode: "ACTIVITY_CSV" },
+          })
+        ).maxQuantity,
+        123,
+      );
       const csrf = await fetch(origin + "/api/admin/admin-roles", {
         method: "POST",
         headers: {
@@ -300,6 +349,20 @@ test(
         body: "{}",
       });
       assert.equal(supportForbidden.status, 403);
+      assert.equal(
+        (
+          await fetch(origin + "/api/admin/billing/plans/nimbo-pro", {
+            method: "PATCH",
+            headers: {
+              Cookie: `nimbo_admin_session=${supportSession.token}`,
+              Origin: origin,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+          })
+        ).status,
+        403,
+      );
       await target.user.update({
         where: { id: client.id },
         data: { active: false },
@@ -361,7 +424,9 @@ test(
           targetDirectory: string,
         ) => {
           mkdirSync(join(targetDirectory, "prisma/mysql"), { recursive: true });
-          writeJson(join(targetDirectory, "package.json"), { version: "2.0.0" });
+          writeJson(join(targetDirectory, "package.json"), {
+            version: "2.0.0",
+          });
           copyFileSync(
             "prisma/mysql/schema.prisma",
             join(targetDirectory, "prisma/mysql/schema.prisma"),

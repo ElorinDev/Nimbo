@@ -81,6 +81,7 @@ export interface GuildEntitlement {
   premium: boolean;
   paidUntil: string | null;
   features: string[];
+  limits: Record<string, number>;
 }
 export interface BillingPlan {
   id: string;
@@ -89,7 +90,10 @@ export interface BillingPlan {
   description: string;
   active: boolean;
   features: string[];
-  price: { id: string; amountCents: number; everyMonths: number } | null;
+  revision: string;
+  limits: Record<string, number>;
+  prices: { id: string; amountCents: number; everyMonths: number }[];
+  price: BillingPlan["prices"][number] | null;
 }
 export interface BillingOverview {
   ready: boolean;

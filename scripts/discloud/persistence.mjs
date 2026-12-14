@@ -1,3 +1,4 @@
+import { previousCatalog } from "./catalog-migration.mjs";
 import Database from "better-sqlite3";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
@@ -110,7 +111,8 @@ export function fingerprint(file, expected) {
         .filter((c) => Number(c.pk) > 0)
         .sort((a, b) => Number(a.pk) - Number(b.pk))
         .map((c) => c.name);
-      const names = columns.map(quote).join(",");
+      const project = previousCatalog(expected, table);
+      const names = project ? "*" : columns.map(quote).join(",");
       const rows = db.prepare(
         "SELECT " +
           names +
@@ -121,8 +123,11 @@ export function fingerprint(file, expected) {
       );
       const hash = createHash("sha256");
       let count = 0;
-      for (const row of rows.iterate()) {
-        hash.update(json(row) + "\n");
+      for (const row of project ? project(rows.all()) : rows.iterate()) {
+        const original = project
+          ? Object.fromEntries(columns.map((column) => [column, row[column]]))
+          : row;
+        hash.update(json(original) + "\n");
         count++;
       }
       result[table] = { columns, count, sha256: hash.digest("hex") };

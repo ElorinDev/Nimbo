@@ -233,6 +233,41 @@ test("erro após o commit é incerto e não autoriza restaurar dados", async () 
   );
   assert.equal(calls, 2);
 });
+test("migração dos planos confere registros anteriores, ofertas e limites", () => {
+  const file = join(directory(), "before.db");
+  const db = new Database(file);
+  try {
+    const path = "prisma/migrations";
+    const version = "20261214000000_plan_catalog";
+    for (const name of readdirSync(path).filter(name => /^\d/.test(name) && name < version).sort())
+      db.exec(readFileSync(join(path,name,"migration.sql"),"utf8"));
+    db.exec(`
+      INSERT INTO plans (id,code,name,description) VALUES ('custom','CUSTOM','Especial','Anterior');
+      INSERT INTO plan_prices (id,plan_id,amount_cents,every_months,created_at) VALUES
+        ('first','custom',900,1,'2026-01-01'), ('second','custom',5000,6,'2026-01-02');
+      INSERT INTO guilds (id) VALUES ('fixture');
+      INSERT INTO users (id,name,role) VALUES ('fixture','Teste','CLIENT');
+      INSERT INTO subscriptions (id,guild_id,user_id,price_id,status)
+        VALUES ('old','fixture','fixture','nimbo-premium-test-price','AUTHORIZED');
+      INSERT INTO billing_invoices (id,subscription_id,status,due_at,provider_updated_at)
+        VALUES ('invoice','old','approved',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+    `);
+    const expected = fingerprint(file);
+    db.exec(readFileSync(join(path,version,"migration.sql"),"utf8"));
+    assertPreserved(file, expected);
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+    assert.deepEqual(db.prepare("SELECT id FROM plan_prices WHERE plan_id='custom' AND is_current").all(),[{id:"second"}]);
+    assert.equal(db.prepare("SELECT COUNT(*) FROM plan_prices WHERE is_current").pluck().get(),9);
+    assert.equal(db.prepare("SELECT max_quantity FROM plan_features WHERE plan_id='nimbo-premium' AND feature_code='ACTIVITY_EXPORT'").pluck().get(),1000);
+    assert.equal(db.prepare("SELECT amount_cents FROM subscriptions JOIN plan_prices ON price_id=plan_prices.id WHERE subscriptions.id='old'").pluck().get(),1);
+    const after = fingerprint(file);
+    db.exec("UPDATE plan_prices SET amount_cents=5 WHERE id='nimbo-pro-1'");
+    assert.throws(() => assertPreserved(file, expected));
+    assert.throws(() => assertPreserved(file, after));
+    db.exec("UPDATE plan_prices SET amount_cents=1990 WHERE id='nimbo-pro-1'; UPDATE plans SET name='Indevido' WHERE id='nimbo-free'");
+    assert.throws(() => assertPreserved(file, expected), /não foram preservados/);
+  } finally { db.close(); }
+});
 test("contas, servidor e histórico são preservados em migração aditiva", () => {
   const home = directory(),
     file = dbFixture(home),

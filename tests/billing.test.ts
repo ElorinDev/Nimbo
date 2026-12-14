@@ -139,8 +139,8 @@ const checkout = (extra = {}) =>
     "POST",
     {
       guildId,
-      planId: "nimbo-premium",
-      priceId: "nimbo-premium-test-price",
+      planId: "nimbo-plus",
+      priceId: "nimbo-plus-1",
       consent: true,
       ...extra,
     },
@@ -291,10 +291,40 @@ test("servidores antigos começam Free e não exportam histórico premium", asyn
     undefined,
     clientCookie,
   );
+  assert.deepEqual(
+    catalog.data.plans.map((row: any) => row.code),
+    ["FREE", "PLUS", "PRO"],
+  );
+  const [free, plus, pro] = catalog.data.plans;
+  assert.deepEqual(free.prices, []);
+  assert.deepEqual(
+    plus.prices.map((p: any) => [p.everyMonths, p.amountCents]),
+    [
+      [1, 990],
+      [3, 2790],
+      [6, 5290],
+      [12, 9900],
+    ],
+  );
+  assert.deepEqual(
+    pro.prices.map((p: any) => p.amountCents),
+    [1990, 5590, 10590, 19900],
+  );
+  assert.equal(plus.limits.ACTIVITY_EXPORT, 1000);
+  assert.equal(pro.limits.ACTIVITY_CSV, 5000);
   assert.equal(
-    catalog.data.plans.find((row: { code: string }) => row.code === "PREMIUM")
-      .price.amountCents,
-    1,
+    (
+      await checkout({
+        planId: "nimbo-premium",
+        priceId: "nimbo-premium-test-price",
+      })
+    ).status,
+    400,
+  );
+  assert.equal((await checkout({ priceId: "nimbo-pro-1" })).status, 409);
+  await assert.rejects(
+    billing.checkout(client, guildId, plus.id, "nimbo-plus-1", "antiga"),
+    /preço mudou/,
   );
   assert.deepEqual(
     catalog.data.entitlements.map((row: { guildId: string }) => row.guildId),
@@ -358,7 +388,7 @@ test("fatura paga ativa Premium, aparece na administração e reenvios não dupl
       id: "123",
       preapproval_id: remote.id,
       currency_id: "BRL",
-      transaction_amount: 0.01,
+      transaction_amount: 9.9,
       debit_date: due.toISOString(),
       last_modified: nextStamp(),
       payment: { id: "456", status: "approved" },
@@ -367,7 +397,7 @@ test("fatura paga ativa Premium, aparece na administração e reenvios não dupl
   payment = {
     id: "456",
     status: "approved",
-    transaction_amount: 0.01,
+    transaction_amount: 9.9,
     currency_id: "BRL",
     date_last_updated: nextStamp(),
   };
@@ -417,14 +447,17 @@ test("eventos antigos não revertem o estado mais recente e valores divergentes 
 });
 test("alterar preço cria uma versão e preserva o valor das assinaturas existentes", async () => {
   const changed = await request(
-    "/admin/billing/plans/nimbo-premium",
+    "/admin/billing/plans/nimbo-plus",
     "PATCH",
     {
-      name: "Premium",
+      name: "Plus",
       description: "Teste",
       active: true,
-      amountCents: 2990,
-      everyMonths: 3,
+      prices: [
+        { amountCents: 2990, everyMonths: 3 },
+        { amountCents: 9900, everyMonths: 12 },
+      ],
+      limits: { ACTIVITY_EXPORT: 1 },
       features: ["CUSTOM_PREFIX", "ACTIVITY_EXPORT"],
     },
     adminCookie,
@@ -434,7 +467,24 @@ test("alterar preço cria uma versão e preserva o valor das assinaturas existen
     where: { id: localId },
     include: { price: true },
   });
-  assert.equal(contract.price.amountCents, 1);
+  assert.equal(contract.price.amountCents, 990);
+  assert.equal(contract.price.current, null);
+  const offers = await database.planPrice.findMany({
+    where: { planId: "nimbo-plus", current: true },
+  });
+  assert.equal(offers.length, 2);
+  assert.ok(offers.some((row) => row.id === "nimbo-plus-12"));
+  assert.ok(
+    offers.some((row) => row.amountCents === 2990 && row.id !== "nimbo-plus-3"),
+  );
+  const path = `/client/guilds/${guildId}/activity/export`;
+  const json = await request(path, "GET", undefined, clientCookie);
+  assert.equal(json.data.events.length, 1);
+  assert.equal(
+    (await request(path + "?format=csv", "GET", undefined, clientCookie))
+      .status,
+    403,
+  );
   assert.equal(contract.price.everyMonths, 1);
   assert.equal((await checkout()).status, 409);
   assert.equal(
@@ -507,7 +557,7 @@ test("cancelamento impede novas cobranças e preserva o período pago", async ()
 });
 test("reembolso confirmado revoga o Premium mesmo após cancelamento", async () => {
   payment.status = "refunded";
-  payment.transaction_amount_refunded = 0.01;
+  payment.transaction_amount_refunded = 9.9;
   payment.date_last_updated = nextStamp();
   assert.equal((await webhook("payment", "456")).status, 200);
   assert.equal((await guildEntitlement(database, guildId)).premium, false);
@@ -515,7 +565,7 @@ test("reembolso confirmado revoga o Premium mesmo após cancelamento", async () 
 test("indisponibilidade do provedor mantém a reserva para evitar cobranças duplicadas", async () => {
   createError = new GatewayError(false);
   const plan = await database.planPrice.findFirstOrThrow({
-    where: { planId: "nimbo-premium" },
+    where: { planId: "nimbo-plus", current: true },
     orderBy: { createdAt: "desc" },
   });
   const data = { priceId: plan.id };
@@ -527,6 +577,132 @@ test("indisponibilidade do provedor mantém a reserva para evitar cobranças dup
     include: { subscription: true },
   });
   assert.equal(lease.subscription?.status, "CREATING");
+});
+test("edição protege o Free, valida limites e impõe o CSV por servidor", async () => {
+  const catalog = await request(
+    "/admin/billing",
+    "GET",
+    undefined,
+    adminCookie,
+  );
+  const plan = catalog.data.plans.find((row: any) => row.code === "FREE");
+  const body = {
+    name: plan.name,
+    description: plan.description,
+    active: true,
+    revision: plan.revision,
+    features: ["CUSTOM_PREFIX", "ACTIVITY_CSV"],
+    limits: { ACTIVITY_CSV: 1 },
+    prices: [],
+  };
+  const save = (changes = {}) =>
+    request(
+      "/admin/billing/plans/nimbo-free",
+      "PATCH",
+      { ...body, ...changes },
+      adminCookie,
+    );
+  for (const invalid of [
+    { prices: [{ everyMonths: 1, amountCents: 1 }] },
+    { limits: { ACTIVITY_CSV: 5001 } },
+    { limits: { ACTIVITY_CSV: 0 } },
+    { limits: { ACTIVITY_CSV: 1.5 } },
+    { limits: { CUSTOM_PREFIX: 2 } },
+    { limits: { ACTIVITY_EXPORT: 1 } },
+    { features: ["NAO_EXISTE"] },
+  ])
+    assert.equal((await save(invalid)).status, 400);
+  assert.equal((await save()).status, 200);
+  assert.equal((await save()).status, 409);
+  await database.auditEvent.create({
+    data: { guildId, action: "TEST", detail: '=1+1;"teste"' },
+  });
+  const path = `/api/client/guilds/${guildId}/activity/export?format=csv`;
+  const csv = await fetch(origin + path, { headers: { Cookie: clientCookie } });
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get("content-type")!, /text\/csv/);
+  const rows = (await csv.text()).trim().split("\r\n");
+  assert.equal(rows.length, 2);
+  assert.ok(rows[1]!.includes(`"'=1+1;""teste"""`));
+  assert.equal(
+    (
+      await fetch(origin + path.replace(guildId, otherGuildId), {
+        headers: { Cookie: clientCookie },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await save({ revision: undefined, features: plan.features, limits: {} }))
+      .status,
+    200,
+  );
+});
+test("Pro aceita período anual e rejeita períodos inválidos, duplicados ou retirados", async () => {
+  const plan = (
+    await request("/admin/billing", "GET", undefined, adminCookie)
+  ).data.plans.find((row: any) => row.code === "PRO");
+  const save = (prices: unknown) =>
+    request(
+      "/admin/billing/plans/nimbo-pro",
+      "PATCH",
+      {
+        name: plan.name,
+        description: plan.description,
+        features: plan.features,
+        active: true,
+        prices,
+        revision: plan.revision,
+        limits: plan.limits,
+      },
+      adminCookie,
+    );
+  for (const prices of [
+    [],
+    [plan.price, plan.price],
+    [{ amountCents: 1, everyMonths: 2 }],
+    [{ amountCents: 0, everyMonths: 1 }],
+  ])
+    assert.equal((await save(prices)).status, 400);
+  assert.equal((await save([plan.prices[3]])).status, 200);
+  await assert.rejects(
+    billing.checkout(client, guildId, plan.id, "nimbo-pro-1"),
+    /preço mudou/,
+  );
+  const second = new BillingService(database, {
+    ...gateway,
+    async create(input) {
+      assert.equal(input.everyMonths, 12);
+      assert.equal(input.amountCents, 19900);
+      return { ...(await gateway.create(input)), id: "annual-test" };
+    },
+  });
+  createError = undefined;
+  await database.guildAssignment.create({
+    data: { guildId: otherGuildId, userId: client.id },
+  });
+  await second.checkout(client, otherGuildId, plan.id, "nimbo-pro-12");
+  const link = await database.subscription.findFirstOrThrow({
+    where: { guildId: otherGuildId },
+  });
+  assert.equal(link.priceId, "nimbo-pro-12");
+  assert.equal((await guildEntitlement(database, otherGuildId)).premium, false);
+  await database.billingInvoice.create({
+    data: {
+      id: "annual-paid",
+      subscriptionId: link.id,
+      status: "approved",
+      dueAt: new Date(),
+      providerUpdatedAt: new Date(),
+    },
+  });
+  const pro = await guildEntitlement(database, otherGuildId);
+  assert.equal(pro.planName, "Pro");
+  assert.equal(pro.limits.ACTIVITY_CSV, 5000);
+  await database.billingInvoice.update({
+    where: { id: "annual-paid" },
+    data: { status: "refunded" },
+  });
 });
 test("recursos removidos do Free são bloqueados também no bot e o slash permanece acessível", async () => {
   await repository.setMode(otherGuildId, "BOTH");
