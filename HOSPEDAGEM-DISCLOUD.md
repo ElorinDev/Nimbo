@@ -25,7 +25,7 @@ Configure juntos `DISCLOUD_APP_ID` e `DISCLOUD_API_TOKEN`, com acesso à própri
 
 1. A administração solicita uma Release estável do repositório oficial `ElorinDev/Nimbo`. O serviço verifica identidade, manifesto e SHA-256.
 2. Prepara código e eventuais dependências Linux em pasta separada. Uma mudança só no número da versão não reinstala dependências. Se a versão exigir um Node mais recente, a preparação é recusada antes de parar o bot.
-3. Conclui requisições, para o bot e fecha as conexões. Cria um backup consistente do SQLite e registra uma assinatura das contas, servidores, assinaturas e histórico. Nenhum registro privado entra no recibo de publicação: somente nomes de colunas, contagens e hashes.
+3. Conclui requisições, para o bot e fecha as conexões. Cria um backup consistente do banco ativo (SQLite ou MySQL) e registra uma assinatura das contas, servidores, assinaturas e histórico. Nenhum registro privado entra no recibo de publicação: somente nomes de colunas, contagens e hashes.
 4. Guarda os pacotes anterior e novo no volume. Renova os timestamps do ZIP, inclusive em rollback, para que arquivos antigos possam substituir os atuais quando necessário.
 5. Usa o protocolo oficial `wss://api.discloud.app/v2/ws/app/{id}/commit` para enviar o ZIP em partes e aguardar a confirmação final. Depois usa `PUT /v2/app/{id}/restart` para ativar o supervisor. O token segue apenas no cabeçalho da conexão, sem redirecionamentos. O fluxo não aciona separadamente os botões Rebuild ou Commit do painel. O processamento interno do pacote é responsabilidade da hospedagem.
 6. O novo supervisor exige a mesma identidade persistente e o banco anterior. Aplica as migrações, verifica os registros preservados e a saúde do portal e só então libera o acesso e reconecta o bot.
@@ -35,6 +35,12 @@ Configure juntos `DISCLOUD_APP_ID` e `DISCLOUD_API_TOKEN`, com acesso à própri
 O adaptador da nova Release também é atualizado. O pacote gera um pequeno ponto de entrada compatível com imagens antigas que iniciavam `hosting/discloud/service.mjs`.
 
 O transporte padrão é WebSocket: o processamento de uma imagem Docker pode exceder o limite HTTP da Discloud e devolver 524 mesmo após copiar arquivos. O progresso não confirma a publicação; somente o resultado final permite solicitar o reinício. Fechamento sem confirmação ou timeout preserva o backup e a manutenção, sem repetir o envio. A alternativa explícita `NIMBO_DISCLOUD_TRANSPORT=http` usa `PUT /v2/app/{id}/commit`; não há fallback automático entre transportes. Antes de qualquer nova tentativa após resultado incerto, confira o trabalho persistente, os arquivos e o estado real da aplicação.
+
+## Troca de dependências em OverlayFS
+
+A partir da versão 0.12.1, o painel diferencia criação e conferência do backup, montagem dos pacotes e ativação das dependências. Quando o sistema recusa mover `/app/node_modules` com `EXDEV`, o supervisor preserva as dependências anteriores numa pasta temporária da atualização. Ele verifica os arquivos, os links e as permissões de execução antes de disponibilizar a cópia para retorno e retirar a pasta antiga. Reserve espaço para ambas as instalações e para a cópia de segurança. Uma cópia parcial não serve para restauração.
+
+Na passagem da 0.11.0 com esse erro, o supervisor antigo tenta mover as dependências antes de enviar o pacote. Confira nos logs a falha específica em `rename '/app/node_modules'`, a retomada da versão e a ausência de trabalho ativo. Para essa instalação, preserve o arquivo anterior e instale uma única vez `scripts/discloud/dependency-state.mjs` da versão 0.12.1 com os hashes dos dois arquivos conferidos. Reinicie o app, confirme a saúde da versão anterior e use o painel normal de Atualizações. Essa intervenção só atualiza o módulo de troca e restauração de dependências. A instalação, a cópia de segurança do banco e a migração continuam a cargo do supervisor.
 
 ## Recuperação e manutenção da imagem
 

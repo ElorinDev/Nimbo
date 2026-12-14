@@ -122,9 +122,21 @@ export class CloudController {
       );
       await this.backup(this.home, join(directory, this.snapshotName));
       state.backupCompleted = true;
+      phase(
+        this.home,
+        state,
+        "CHECKING_BACKUP",
+        "Conferindo o backup e a identidade da instalação.",
+      );
       installation(this.home, true);
       state.fingerprint = await this.fingerprintDatabase(
         join(directory, this.snapshotName),
+      );
+      phase(
+        this.home,
+        state,
+        "PACKAGING",
+        "Preparando os pacotes de atualização e retorno.",
       );
       const next = this.pack(
         target,
@@ -142,6 +154,13 @@ export class CloudController {
         mode: 0o600,
         flag: "wx",
       });
+      if (state.runtime?.changed)
+        phase(
+          this.home,
+          state,
+          "DEPENDENCIES",
+          "Ativando as dependências preparadas.",
+        );
       this.activateRuntime(this.root, state);
       state.deploymentRequestedAt = new Date().toISOString();
       phase(
@@ -185,7 +204,20 @@ export class CloudController {
             "FAILED",
             failure instanceof DeployRejected
               ? failure.message
-              : "Backup não concluído. A versão anterior foi retomada.",
+              : ({
+                  BACKUP: "Backup não concluído.",
+                  CHECKING_BACKUP:
+                    "Falha na conferência do backup ou da instalação.",
+                  PACKAGING:
+                    "Falha ao montar os pacotes de atualização e retorno.",
+                  DEPENDENCIES: "Falha ao ativar as dependências.",
+                }[failedPhase] ?? "Instalação interrompida antes do envio.") +
+                  (["EXDEV", "ENOSPC", "EACCES", "EROFS"].includes(
+                    failure?.code,
+                  )
+                    ? " Código " + failure.code + "."
+                    : "") +
+                  " A versão anterior foi retomada.",
           );
           releaseLock(this.home, state.id);
         } catch {
