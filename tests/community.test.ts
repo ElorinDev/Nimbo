@@ -166,6 +166,16 @@ const request = (data?: unknown, id = guildId) =>
         }
       : {},
   );
+test("comandos personalizados não podem reutilizar nomes nativos", async () => {
+  const res = await request({
+    action: "create",
+    featureCode: "COMMAND",
+    trigger: "  Ban ",
+    body: "Teste",
+  });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /nativo/);
+});
 test("novas associações preservam preços personalizados e o instantâneo detecta alterações", async () => {
   assert.equal(
     (await db.planPrice.findUniqueOrThrow({ where: { id: "nimbo-plus-1" } }))
@@ -173,7 +183,7 @@ test("novas associações preservam preços personalizados e o instantâneo dete
     1100,
   );
   const expected = fingerprint(file);
-  assert.equal(Object.keys(expected).length, 41);
+  assert.equal(Object.keys(expected).length, 42);
   const q = await rule("BACKUP");
   assert.throws(() => assertPreserved(file, expected));
   assert.ok(q.id);

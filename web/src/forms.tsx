@@ -90,7 +90,7 @@ export function SettingsForm({
         <div className="section-heading">
           <div>
             <h2>Como chamar o Nimbo</h2>
-            <p>Um único comando. A forma de acesso fica por sua conta.</p>
+            <p>Escolha como os membros usam os comandos do plano.</p>
           </div>
           <Command size={21} />
         </div>

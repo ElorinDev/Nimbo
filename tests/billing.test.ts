@@ -821,3 +821,46 @@ test("a API do Mercado Pago envia o contrato em BRL, pagina faturas e preserva f
     globalThis.fetch = originalFetch;
   }
 });
+
+test("comandos por plano exigem permissão, revisão e nomes válidos, preservando preços e os demais planos", async () => {
+  const path = "/admin/billing/plans/nimbo-free/commands";
+  assert.equal(
+    (await request("/client/billing/commands", "GET", undefined, clientCookie))
+      .status,
+    403,
+  );
+  assert.equal((await request(path, "PATCH", {}, clientCookie)).status, 401);
+  const read = () =>
+    request("/admin/billing/commands", "GET", undefined, adminCookie);
+  const original = (await read()).data;
+  const plan = original.find((r: any) => r.code === "FREE");
+  const prices = await database.planPrice.findMany({ orderBy: { id: "asc" } });
+  const save = (blocked: string[], revision = plan.revision) =>
+    request(path, "PATCH", { blocked, revision }, adminCookie);
+  for (const invalid of [
+    ["ajuda"],
+    ["ban", "ban"],
+    ["inexistente"],
+    ["constructor"],
+  ])
+    assert.equal((await save(invalid)).status, 400);
+  const result = await save(["ban", "limpar"]);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.data.blocked, ["ban", "limpar"]);
+  assert.equal((await save([])).status, 409);
+  assert.deepEqual(
+    (await read()).data.filter((p: any) => p.code !== "FREE"),
+    original.filter((p: any) => p.code !== "FREE"),
+  );
+  assert.equal((await save([], result.data.revision)).status, 200);
+  assert.deepEqual(
+    await database.planPrice.findMany({ orderBy: { id: "asc" } }),
+    prices,
+  );
+  assert.equal(
+    await database.auditEvent.count({
+      where: { action: "PLAN_COMMANDS_UPDATED" },
+    }),
+    2,
+  );
+});

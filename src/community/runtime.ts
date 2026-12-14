@@ -38,6 +38,7 @@ import {
   publish,
 } from "./discord.js";
 import { notice } from "./feeds.js";
+import { prefixCommand } from "./direct.js";
 import { communityInteraction } from "./actions.js";
 
 const roleJobId = (member: GuildMember, roleId: string) =>
@@ -183,6 +184,7 @@ export class CommunityRuntime {
         where: { threadId: m.channelId, guildId },
       });
       if (ticket) {
+        if (this.prefix && (await prefixCommand(m, this.repo))) return true;
         if (!ticket.closedAt && m.content) {
           const c = await config(this.db, guildId);
           if (c.has("TICKET") && (c.has("TRANSCRIPT") || c.has("DESK")))
@@ -202,7 +204,7 @@ export class CommunityRuntime {
       where: { guildId_kind_name: live(guildId) },
       select: { id: true },
     });
-    if (!enabled) return false;
+    if (!enabled) return this.prefix && prefixCommand(m, this.repo);
     const c = await config(this.db, guildId);
     if (
       !has(m.member, P.ManageMessages) &&
@@ -254,6 +256,13 @@ export class CommunityRuntime {
       if (settings.mode !== "SLASH" && m.content.startsWith(settings.prefix))
         cmd = m.content.slice(settings.prefix.length).trim().toLowerCase();
     }
+    // Respect an exact legacy trigger already configured before native commands existed.
+    if (
+      this.prefix &&
+      !c.all("COMMAND").some((r) => r.trigger!.toLowerCase() === cmd) &&
+      (await prefixCommand(m, this.repo))
+    )
+      return true;
     const rule = [
       ...c.all("CONDITION"),
       ...c.all("COMMAND"),

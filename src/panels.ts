@@ -29,13 +29,7 @@ const actions = [
 ] as const;
 export type PanelAction = (typeof actions)[number];
 export type PanelPage =
-  | "home"
-  | "clients"
-  | "profile"
-  | "server"
-  | "plan"
-  | "guide"
-  | "admin";
+  "home" | "clients" | "profile" | "server" | "plan" | "guide" | "admin";
 export interface PanelContext {
   viewerId: string;
   viewerName: string;
@@ -49,6 +43,7 @@ export interface PanelContext {
   prefixCommandsEnabled: boolean;
   settings: Settings;
   entitlement: GuildEntitlement;
+  commands?: readonly string[];
   portalUrl: string | null;
 }
 export interface PanelPayload {
@@ -80,7 +75,7 @@ const categories = [
     value: "admin",
     label: "Configurar servidor",
     emoji: "⚙️",
-    description: "Forma de acesso e prefixo do comando ajuda.",
+    description: "Forma de acesso e prefixo dos comandos.",
   },
   {
     value: "plan",
@@ -254,6 +249,25 @@ export function buildPanel(
             inline: true,
           },
           { name: "Como chamar", value: commands, inline: true },
+          ...(context.commands?.length
+            ? [
+                {
+                  name: "Comandos do plano • sujeitos às permissões e regras do servidor",
+                  value: context.commands
+                    .map(
+                      (name) =>
+                        "`" +
+                        (effectiveMode(context.settings.mode, prefixAllowed) ===
+                        "PREFIX"
+                          ? context.settings.prefix
+                          : "/") +
+                        name +
+                        "`",
+                    )
+                    .join(" "),
+                },
+              ]
+            : []),
           {
             name: "Funções disponíveis",
             value: visibleCategories(context)
@@ -408,8 +422,7 @@ export function buildPanel(
         throw new Error("Configurar este servidor exige Gerenciar servidor.");
       embed = baseEmbed(context, "Configurar servidor")
         .setDescription(
-          notice ??
-            "Escolha como os membros desta comunidade abrem a ajuda do Nimbo.",
+          notice ?? "Escolha como os membros usam os comandos do Nimbo.",
         )
         .addFields(
           {
@@ -446,7 +459,7 @@ export function buildPanel(
             .addOptions(
               [
                 {
-                  label: "Somente /ajuda",
+                  label: "Somente barra",
                   description: "Abrir a central pelo comando de barra.",
                   value: "SLASH",
                 },
@@ -548,7 +561,7 @@ export function prefixModal(ownerId: string): ModalBuilder {
       new ActionRowBuilder<TextInputBuilder>().addComponents(
         new TextInputBuilder()
           .setCustomId("prefix")
-          .setLabel("Prefixo do comando ajuda (um caractere)")
+          .setLabel("Prefixo dos comandos (um caractere)")
           .setPlaceholder("!, ? ou @")
           .setStyle(TextInputStyle.Short)
           .setMinLength(1)

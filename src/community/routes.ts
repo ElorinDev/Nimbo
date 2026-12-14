@@ -1,3 +1,4 @@
+import { findCommand } from "../command-catalog.js";
 import type { Express, Response } from "express";
 import type {
   PrismaClient,
@@ -179,7 +180,7 @@ export async function report(db: Db, guildId: string, c: Config) {
     tickets,
   };
 }
-async function restore(
+export async function restore(
   db: Db,
   guildId: string,
   id: string,
@@ -394,6 +395,14 @@ export function communityRoutes(
           let detail = action;
           let output: { id: string; key: string | null } | null = null;
           if (action === "create") {
+            if (
+              body.featureCode === "COMMAND" &&
+              typeof body.trigger === "string"
+            )
+              must(
+                !findCommand(body.trigger.trim().toLowerCase()),
+                "Escolha uma palavra que não seja um comando nativo.",
+              );
             output = await createRule(tx, id, body);
             const rule = await tx.communityRule.findUniqueOrThrow({
               where: { id: output.id },

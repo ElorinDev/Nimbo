@@ -81,7 +81,7 @@ Na Discloud, MySQL exige Diamond, pelo menos 512 MB adicionais dentro da cota de
 ### Homologação antes da troca
 
 1. Execute `npm.cmd ci`, `npm.cmd run check` e `npm.cmd run build`.
-2. Crie uma base MySQL exclusiva de laboratório, com nome começando em `nimbo_test` ou `nimbo_lab`. Defina `NIMBO_TEST_MYSQL_URL` no ambiente de teste e execute `npm.cmd run test:mysql`. Esse teste recusa uma base com usuários existentes, usa registros fictícios nas 41 tabelas de domínio e mantém as bases de teste para inspeção. Cada execução precisa de uma base nova.
+2. Crie uma base MySQL exclusiva de laboratório, com nome começando em `nimbo_test` ou `nimbo_lab`. Defina `NIMBO_TEST_MYSQL_URL` no ambiente de teste e execute `npm.cmd run test:mysql`. Esse teste recusa uma base com usuários existentes, usa registros fictícios nas 42 tabelas de domínio e mantém as bases de teste para inspeção. Cada execução precisa de uma base nova.
 3. O teste confere a ida SQLite → MySQL, datas com milissegundos, Unicode, textos longos, hashes e todas as relações. Provoca falha antes do commit e no controlador de atualização após DDL e alteração de dados, confere a restauração e testa o retorno MySQL → SQLite incluindo gravações posteriores à virada.
 4. O portal é exercitado com o banco migrado, incluindo login, cookies HttpOnly, bloqueio de origem externa, isolamento cliente/administração, permissões de Suporte e conta suspensa. O bot e os pagamentos externos usam o ambiente de produção somente após a homologação específica da hospedagem.
 5. Repita a homologação em um aplicativo Discloud separado, com banco e credenciais fictícios. Valide volume, reinício, domínio HTTPS de teste, VLAN e memória. A trava existente de instalação permanece até concluir essa homologação.
@@ -133,3 +133,9 @@ A migração `20261214120000_community` acrescenta onze tabelas em SQLite e MySQ
 Na homologação isolada, registre uma regra, um voto, um saldo, um ticket, seu histórico e uma tarefa futura. Teste uma falha de migração, a volta da versão e a integridade dos registros anteriores à atualização. Para validar alterações posteriores, use nova cópia consistente e confira a transferência em outra base. Não reverta uma base que já recebeu novas gravações sem reconciliá-las.
 
 No app, habilite os intents e as variáveis opcionais somente quando disponíveis. Consulte o [guia dos módulos](FUNCOES-COMUNIDADE.md). Use um servidor Discord de laboratório e dados fictícios para conferir permissões, canais privados, notificações e ações de moderação. A suíte automatizada usa substitutos do Discord e não liga uma segunda instância do bot.
+
+## Comandos por plano na versão 0.13.0
+
+A migração adiciona somente a tabela `plan_command_blocks` com chave composta pelo identificador do plano e nome do comando. A chave estrangeira referencia o plano. Os parâmetros e permissões pertencem à definição do comando no código. A tabela nasce vazia, sem alterar preços, vínculos de funções ou contratos. O verificador passa a incluir os bloqueios nas próximas atualizações.
+
+O bot sincroniza os comandos ao conectar após a ativação. Confira o escopo de `DISCORD_GUILD_ID` e procure “Comandos sincronizados” no log. O bot verifica o acesso ao executar cada ação. Para homologar, desative um comando em um plano de laboratório, confira `/ajuda` e tente usar o comando por barra e por prefixo. Verifique outro plano e restaure a configuração de teste. A sincronização preserva comandos alheios ao catálogo.

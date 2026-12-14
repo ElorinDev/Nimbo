@@ -26,6 +26,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { api, ApiError, errorMessage } from "./api";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
+import { PlanCommands } from "./PlanCommands";
 import { Community } from "./Community";
 import { DatabaseSettings } from "./DatabaseSettings";
 import { AdminOverview, AdminServers, AdminClients } from "./AdminManagement";
@@ -50,6 +51,7 @@ type Page =
   | "clients"
   | "activity"
   | "account"
+  | "plan-commands"
   | "billing"
   | "team"
   | "support"
@@ -60,6 +62,7 @@ const pageNames: Record<Page, string> = {
   updates: "Atualizações",
   database: "Banco de dados",
   team: "Equipe administrativa",
+  "plan-commands": "Comandos por plano",
   billing: "Planos e cobrança",
   overview: "Visão geral",
   servers: "Servidores",
@@ -73,6 +76,8 @@ const descriptions: Record<Page, string> = {
   updates: "Gerencie as versões do bot e do portal com segurança.",
   database: "Cadastre e valide a conexão do banco de dados.",
   team: "Gerencie membros, solicitações e convites administrativos.",
+  "plan-commands":
+    "Escolha os comandos de barra e prefixo disponíveis em cada plano.",
   billing: "Planos por servidor, com acesso Free e assinatura Premium.",
   overview: "Tudo o que acontece nas suas comunidades, em um só lugar.",
   servers: "Suas comunidades conectadas ao Nimbo.",
@@ -82,7 +87,7 @@ const descriptions: Record<Page, string> = {
   account: "Seus dados, suas preferências de acesso.",
 };
 const modeNames = {
-  SLASH: "/ajuda",
+  SLASH: "Barra",
   PREFIX: "Prefixo",
   BOTH: "Barra e prefixo",
 };
@@ -181,6 +186,9 @@ export function Dashboard({
   const [query, setQuery] = useState("");
   const [selectedGuild, setSelectedGuild] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [plansOpen, setPlansOpen] = useState(() =>
+    ["billing", "plan-commands"].includes(currentPage()),
+  );
   const [updatesMenuOpen, setUpdatesMenuOpen] = useState(
     () => currentPage() === "database",
   );
@@ -213,6 +221,7 @@ export function Dashboard({
     return () => window.removeEventListener("hashchange", update);
   }, []);
   useEffect(() => {
+    if (page === "billing" || page === "plan-commands") setPlansOpen(true);
     if (page === "database") setUpdatesMenuOpen(true);
   }, [page]);
   useEffect(() => {
@@ -228,6 +237,7 @@ export function Dashboard({
     can(access, "CLIENTS_VIEW") &&
     can(access, "ACTIVITY_VIEW");
   const allowed = (target: Page) => {
+    if (target === "plan-commands") return admin && can(access, "BILLING_VIEW");
     if (target === "database") return admin && Boolean(access?.fullAccess);
     return (
       !admin ||
@@ -248,7 +258,10 @@ export function Dashboard({
     if (admin && !allowed(page)) window.location.hash = "overview";
   }, [admin, page, access]);
   useEffect(() => {
-    if (!admin && (page === "updates" || page === "database"))
+    if (
+      !admin &&
+      (page === "updates" || page === "database" || page === "plan-commands")
+    )
       window.location.hash = "overview";
   }, [admin, page]);
   const pageTitle =
@@ -338,24 +351,70 @@ export function Dashboard({
               (item) =>
                 (!admin || item.page !== "commands") && allowed(item.page),
             )
-            .map((item) => (
-              <a
-                key={item.page}
-                href={`#${item.page}`}
-                className={page === item.page ? "active" : ""}
-                aria-current={page === item.page ? "page" : undefined}
-              >
-                <item.icon size={19} />
-                <span>
-                  {admin && item.page === "servers"
-                    ? "Servidores clientes"
-                    : pageNames[item.page]}
-                </span>
-                {item.page === "servers" && data && (
-                  <span className="nav-count">{data.guilds.length}</span>
-                )}
-              </a>
-            ))}
+            .map((item) =>
+              admin && item.page === "billing" ? (
+                <Fragment key={item.page}>
+                  <button
+                    type="button"
+                    className={`nav-group-trigger ${page === "billing" || page === "plan-commands" ? "current" : ""}`}
+                    aria-controls="plans-submenu"
+                    aria-expanded={plansOpen}
+                    onClick={() => setPlansOpen((v) => !v)}
+                  >
+                    <CreditCard size={19} />
+                    <span className="nav-group-label">Planos</span>
+                    <ChevronDown
+                      size={16}
+                      className={`submenu-chevron ${plansOpen ? "expanded" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {plansOpen && (
+                    <nav
+                      id="plans-submenu"
+                      className="sidebar-submenu"
+                      aria-label="Gestão de planos"
+                    >
+                      <a
+                        href="#billing"
+                        className={page === "billing" ? "active" : ""}
+                        aria-current={page === "billing" ? "page" : undefined}
+                      >
+                        <CreditCard size={16} />
+                        Planos e cobrança
+                      </a>
+                      <a
+                        href="#plan-commands"
+                        className={page === "plan-commands" ? "active" : ""}
+                        aria-current={
+                          page === "plan-commands" ? "page" : undefined
+                        }
+                      >
+                        <Command size={16} />
+                        Comandos
+                      </a>
+                    </nav>
+                  )}
+                </Fragment>
+              ) : (
+                <a
+                  key={item.page}
+                  href={`#${item.page}`}
+                  className={page === item.page ? "active" : ""}
+                  aria-current={page === item.page ? "page" : undefined}
+                >
+                  <item.icon size={19} />
+                  <span>
+                    {admin && item.page === "servers"
+                      ? "Servidores clientes"
+                      : pageNames[item.page]}
+                  </span>
+                  {item.page === "servers" && data && (
+                    <span className="nav-count">{data.guilds.length}</span>
+                  )}
+                </a>
+              ),
+            )}
           {admin ? (
             <>
               <span className="nav-label">ADMINISTRAÇÃO</span>
@@ -413,36 +472,43 @@ export function Dashboard({
                             {team!.pending}
                           </span>
                         )}
-                        {item.page === "updates" && updates.status?.available && (
-                          <span
-                            className="update-dot"
-                            aria-label="Nova versão disponível"
-                          />
-                        )}
+                        {item.page === "updates" &&
+                          updates.status?.available && (
+                            <span
+                              className="update-dot"
+                              aria-label="Nova versão disponível"
+                            />
+                          )}
                       </a>
                     )}
-                    {item.page === "updates" && access?.fullAccess && updatesMenuOpen && (
-                      <nav
-                        id="updates-submenu"
-                        className="sidebar-submenu"
-                        aria-label="Configurações de atualizações"
-                      >
-                        <a
-                          href="#updates"
-                          className={page === "updates" ? "active" : ""}
-                          aria-current={page === "updates" ? "page" : undefined}
+                    {item.page === "updates" &&
+                      access?.fullAccess &&
+                      updatesMenuOpen && (
+                        <nav
+                          id="updates-submenu"
+                          className="sidebar-submenu"
+                          aria-label="Configurações de atualizações"
                         >
-                          <ArrowDownToLine size={16} /> Versões
-                        </a>
-                        <a
-                          href="#database"
-                          className={page === "database" ? "active" : ""}
-                          aria-current={page === "database" ? "page" : undefined}
-                        >
-                          <Database size={16} /> Banco de dados
-                        </a>
-                      </nav>
-                    )}
+                          <a
+                            href="#updates"
+                            className={page === "updates" ? "active" : ""}
+                            aria-current={
+                              page === "updates" ? "page" : undefined
+                            }
+                          >
+                            <ArrowDownToLine size={16} /> Versões
+                          </a>
+                          <a
+                            href="#database"
+                            className={page === "database" ? "active" : ""}
+                            aria-current={
+                              page === "database" ? "page" : undefined
+                            }
+                          >
+                            <Database size={16} /> Banco de dados
+                          </a>
+                        </nav>
+                      )}
                   </Fragment>
                 ))}
             </>
@@ -546,12 +612,11 @@ export function Dashboard({
             <UpdateNotice status={updates.status} />
           )}
           {admin && allowed(page) && page === "updates" && (
-            <Updates
-              state={updates}
-              canApply={can(access, "UPDATES_APPLY")}
-            />
+            <Updates state={updates} canApply={can(access, "UPDATES_APPLY")} />
           )}
-          {admin && allowed(page) && page === "database" && <DatabaseSettings />}
+          {admin && allowed(page) && page === "database" && (
+            <DatabaseSettings />
+          )}
           {error && page !== "updates" && (
             <div className="form-error" role="alert">
               {error}
@@ -931,6 +996,9 @@ export function Dashboard({
               )}
               {page === "team" && admin && allowed(page) && access && (
                 <AdminAccess access={access} />
+              )}
+              {admin && allowed(page) && page === "plan-commands" && (
+                <PlanCommands editable={can(access, "PLANS_EDIT")} />
               )}
               {page === "billing" && (
                 <Billing overview={data} onChanged={refresh} />

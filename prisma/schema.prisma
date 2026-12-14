@@ -146,8 +146,18 @@ model Plan {
   createdAt   DateTime      @default(now()) @map("created_at")
   features    PlanFeature[]
   prices      PlanPrice[]
+  blockedCommands PlanCommandBlock[]
 
   @@map("plans")
+}
+
+model PlanCommandBlock {
+  planId String @map("plan_id")
+  command String
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, command])
+  @@map("plan_command_blocks")
 }
 
 model PlanFeature {
